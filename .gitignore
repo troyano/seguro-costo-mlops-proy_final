@@ -1,0 +1,37 @@
+# --- Artefactos del modelo y datos: viven en el bucket, nunca en git ---
+*.onnx
+*.joblib
+*.pkl
+*.pickle
+*.csv
+*.parquet
+datos/
+modelo/
+artefactos/
+
+# --- Predicciones locales ---
+predicciones*.txt
+
+# --- Secretos y configuración local ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# --- Editores y sistema operativo ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,49 @@
+# Atajos del proyecto. `make help` lista los objetivos.
+# Las etapas del pipeline (test, build, promote, smoke) se implementan como scripts en
+# scripts/ para que GitHub Actions ejecute exactamente lo mismo que se corre en local.
+
+AMBIENTE ?= dev
+S3_BUCKET ?= seguro-costo
+AWS := docker compose run --rm --no-deps --entrypoint aws bucket-init --endpoint-url http://bucket:9000
+
+.DEFAULT_GOAL := help
+.PHONY: help bucket-up bucket-down bucket-ls bucket-reset \
+        entrenar test build promote smoke pipeline
+
+help: ## Muestra esta ayuda
+	@awk 'BEGIN {FS = ":.*## "; printf "Uso: make <objetivo> [AMBIENTE=dev|prod]\n\n"} \
+	     /^[a-zA-Z_-]+:.*## / {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+# --- Bucket local (fase A0) ---
+bucket-up: ## Levanta el bucket local (RustFS) y crea el bucket del proyecto
+	docker compose up -d bucket
+	docker compose run --rm bucket-init
+	@echo "Consola web: http://localhost:9101/rustfs/console/ (usuario y clave: AWS_ACCESS_KEY_ID y AWS_SECRET_ACCESS_KEY de .env.example)"
+
+bucket-down: ## Detiene el bucket local (conserva los datos)
+	docker compose down
+
+bucket-ls: ## Lista el contenido del bucket local
+	$(AWS) s3 ls --recursive s3://$(S3_BUCKET)
+
+bucket-reset: ## Borra el bucket local y sus datos (pide confirmación)
+	@read -p "Se borran todos los datos del bucket local. ¿Continuar? [s/N] " r; [ "$$r" = "s" ]
+	docker compose down -v
+
+# --- Etapas del pipeline (se implementan en las fases A1 a A4) ---
+entrenar: ## [A1] Entrena v1, v2 y v3-mala, exporta a ONNX y publica en el bucket
+	@echo "Pendiente: fase A1 (entrenamiento)."; exit 1
+
+test: ## [A3] Etapa test: baja modelo y datos de prueba del bucket y corre las pruebas
+	@echo "Pendiente: fase A3 (pruebas)."; exit 1
+
+build: ## [A4] Etapa build: baja el ONNX del bucket y construye las imágenes
+	@echo "Pendiente: fase A4 (pipeline local)."; exit 1
+
+promote: ## [A4] Etapa promote: despliega las imágenes en AMBIENTE
+	@echo "Pendiente: fase A4 (pipeline local)."; exit 1
+
+smoke: ## [A4] Prueba de humo contra el endpoint de AMBIENTE
+	@echo "Pendiente: fase A4 (pipeline local)."; exit 1
+
+pipeline: test build promote smoke ## [A4] Pipeline completo para AMBIENTE

@@ -1,0 +1,8 @@
+# Compuerta de calidad de la etapa `test`.
+# Un modelo solo se despliega si cumple TODOS los umbrales sobre los datos de prueba
+# (datos-prueba/v1/prueba.csv en el bucket, 268 filas que el modelo nunca vio).
+metricas:
+  mae_max: 2600       # error absoluto medio, en USD
+  r2_min: 0.88        # coeficiente de determinación
+servicio:
+  latencia_ms_max: 100  # por predicción, en CPU

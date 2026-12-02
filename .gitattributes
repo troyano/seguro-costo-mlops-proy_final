@@ -1,0 +1,6 @@
+# Finales de línea LF en el repositorio, también al clonar en Windows.
+* text=auto eol=lf
+*.sh text eol=lf
+Makefile text eol=lf
+*.png binary
+*.jpg binary

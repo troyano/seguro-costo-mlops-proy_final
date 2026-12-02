@@ -1,0 +1,53 @@
+# Entorno local completo (D14 del plan: local primero).
+#
+# Fase A0: bucket compatible con S3 (RustFS) y su inicialización.
+# Fases siguientes: se agregan los servicios api y ui de cada ambiente
+# (prod en 8000/8501, dev en 8001/8502), que leen el modelo de este bucket.
+
+name: seguro-costo
+
+x-credenciales-s3: &credenciales-s3
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-seguroadmin}
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-seguro-local-123}
+  AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+
+services:
+  # Bucket local compatible con S3. Hace el papel de S3/GCS mientras no se elija la nube.
+  bucket:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: ${AWS_ACCESS_KEY_ID:-seguroadmin}
+      RUSTFS_SECRET_KEY: ${AWS_SECRET_ACCESS_KEY:-seguro-local-123}
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "${BUCKET_PORT:-9100}:9000"          # API S3
+      - "${BUCKET_CONSOLE_PORT:-9101}:9001"  # consola web
+    volumes:
+      - bucket-datos:/data
+    restart: unless-stopped
+
+  # Crea el bucket (idempotente) con la misma CLI que se usará contra la nube.
+  bucket-init:
+    image: amazon/aws-cli:2.43.1
+    depends_on:
+      - bucket
+    environment:
+      <<: *credenciales-s3
+      S3_BUCKET: ${S3_BUCKET:-seguro-costo}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for i in $$(seq 1 30); do
+          aws --endpoint-url http://bucket:9000 s3 ls >/dev/null 2>&1 && break
+          echo "Esperando el bucket ($$i)..."; sleep 1
+        done
+        if aws --endpoint-url http://bucket:9000 s3api head-bucket --bucket "$${S3_BUCKET}" >/dev/null 2>&1; then
+          echo "Bucket $${S3_BUCKET} ya existía."
+        else
+          aws --endpoint-url http://bucket:9000 s3 mb "s3://$${S3_BUCKET}" && echo "Bucket $${S3_BUCKET} creado."
+        fi
+        aws --endpoint-url http://bucket:9000 s3 ls
+    restart: "no"
+
+volumes:
+  bucket-datos:
