@@ -17,12 +17,12 @@ Bitácora del equipo: Eduar Troyano Velásquez y Alexander Amador. Sigue el plan
 
 | Campo | Valor |
 |---|---|
-| Fase en curso | B1. Workflow de GitHub Actions |
+| Fase en curso | B1. Workflow de GitHub Actions (en espera de decisión) |
 | Último avance | Bloque A terminado: `make pipeline` (test → build → promote → smoke) funciona de punta a punta en local. La compuerta bloquea v3-mala |
-| Siguiente paso | B1: `ci-cd.yml` que ejecute los mismos scripts en GitHub Actions. Después, la decisión de nube (C1) |
-| Bloqueos | Ninguno |
+| Siguiente paso | Decidir cómo corre la etapa `test` en GitHub Actions mientras no haya bucket en la nube. Después, `ci-cd.yml` y la decisión de nube (C1) |
+| Bloqueos | La etapa `test` en GitHub Actions necesita descargar el modelo y `prueba.csv` de un bucket accesible desde GitHub; el bucket local no lo es y aún no hay nube. Opciones: (a) dejar `ci-cd.yml` completo con ejecución manual y activar el disparo por push en C1; (b) bucket temporal dentro del job; (c) workflow parcial sin artefactos |
 | Repo remoto | https://github.com/troyano/seguro-costo-mlops-proy_final (`prod` principal y protegida: solo por PR) |
-| Endpoints | Local (`dev`): API http://localhost:8000 y UI http://localhost:8501 · Nube: por definir en C1 |
+| Endpoints | Local (`dev`): UI http://localhost:8501, API http://localhost:8000/docs, consola del bucket http://localhost:9101/rustfs/console/ · Nube: por definir en C1 |
 
 ## Fases
 
@@ -37,7 +37,7 @@ Tres bloques: **A. Local**, **B. GitHub** y **C. Nube**.
 | A2b. Interfaz | Eduar | 🟢 Terminada | PR #3 |
 | A3. Pruebas | Alexander | 🟢 Terminada | PR #4 (junto con la API) |
 | A4. Pipeline local | Alexander | 🟢 Terminada | PR `feat/a4-pipeline-local` |
-| B1. GitHub | Eduar | ⚪ Pendiente | |
+| B1. GitHub | Eduar | 🟡 Remoto, ramas y protección hechos; workflow en espera de decisión | |
 | C1. Decisión de nube e infraestructura | Eduar · Alexander | ⚪ Pendiente | |
 | C2. Pipeline completo en la nube | Alexander | ⚪ Pendiente | |
 | C3. Ensayo completo | Ambos | ⚪ Pendiente | |
@@ -79,6 +79,16 @@ Plantilla para cada entrada (copiar arriba de la última):
 - **Siguiente paso:** …
 - **Bloqueos o dudas:** …
 ```
+
+### 2026-12-01 · Eduar · B1. GitHub (preparación)
+
+- **Hecho:**
+  - Remoto creado: `prod` es la rama principal y está protegida (solo por PR, también para administradores). Alexander es colaborador.
+  - Aprobación cruzada funcionando: #3 aprobado por Alexander; #4 y #5 aprobados por Eduar.
+  - Guía de despliegue local para el equipo (documento interno, fuera del repo): requisitos (WSL 2 en Windows), dataset con checksum, `make bucket-up` / `entrenar` / `pipeline`, rutas para probar y problemas comunes.
+- **Verificación:** servicios locales arriba (`bucket`, `api` y `ui` sanos). `/health` reporta v1, lo que está en `config/modelo.env`.
+- **Siguiente paso:** definir la opción de la etapa `test` en GitHub Actions (ver "Bloqueos" en el estado actual) y escribir `ci-cd.yml`.
+- **Bloqueos o dudas:** la decisión anterior.
 
 ### 2026-12-01 · Alexander · A4. Pipeline local
 
