@@ -4,7 +4,7 @@ Servicio **FastAPI** que estima el **costo médico anual** de un asegurado (USD)
 
 - El modelo se ejecuta con `onnxruntime` en CPU. El preprocesamiento (escalado y one-hot) va dentro del ONNX: la imagen **no** incluye scikit-learn ni pandas.
 - El servicio le pasa al modelo **solo las entradas que declara** (`session.get_inputs()`). Cambiar de `v1` a `v2` no requiere cambiar código. Si un modelo pide una entrada que el servicio no calcula, falla al arrancar con un mensaje claro.
-- Todo acceso al bucket pasa por `almacenamiento.py`: cambiar de nube = agregar otra implementación del protocolo `Almacenamiento`.
+- Todo acceso al bucket pasa por `almacenamiento.py`: cambiar de nube = agregar otra implementación del protocolo `Almacenamiento`. Hoy hay dos, que se eligen con `ALMACENAMIENTO`: `s3` (AWS S3 o RustFS en local, por defecto) y `azure` (Azure Blob Storage o Azurite).
 
 ## Estructura
 
@@ -14,10 +14,10 @@ Servicio **FastAPI** que estima el **costo médico anual** de un asegurado (USD)
 | `src/seguro_api/schemas.py` | Entrada y salidas (Pydantic v2) |
 | `src/seguro_api/caracteristicas.py` | De los 6 campos de entrada al superconjunto de características (igual que `entrenamiento/caracteristicas.py`, sin pandas) |
 | `src/seguro_api/modelo.py` | Carga el `.onnx` y predice con las entradas que declara |
-| `src/seguro_api/almacenamiento.py` | Único punto de acceso al bucket: `AlmacenamientoS3` (S3 o compatible) y `AlmacenamientoMemoria` (pruebas) |
+| `src/seguro_api/almacenamiento.py` | Único punto de acceso al bucket: `AlmacenamientoS3` (S3 o compatible), `AlmacenamientoAzure` (Azure Blob o Azurite), `AlmacenamientoMemoria` (pruebas) y la fábrica `crear_almacenamiento` |
 | `src/seguro_api/registro.py` | Formato de cada línea del archivo de predicciones |
 | `src/seguro_api/main.py` | App FastAPI (`create_app`) y endpoints |
-| `tests/` | Pruebas de la API, características, almacenamiento y modelo |
+| `tests/` | Pruebas de la API, características, almacenamiento (S3, Azure y fábrica) y modelo |
 | `Dockerfile` | Imagen multietapa con uv, usuario no root y HEALTHCHECK |
 
 ## Endpoints
@@ -64,6 +64,8 @@ Cada predicción agrega una línea JSON a `PREDICCIONES_CLAVE` en el bucket, con
 
 S3 no permite agregar al final de un objeto: `AlmacenamientoS3` lee el objeto con su ETag y lo reescribe con `If-Match` (o `If-None-Match: *` si no existe). Si otra réplica escribió entre tanto, el bucket responde 412/409 y se reintenta hasta 5 veces con una espera corta creciente; así no se pierden líneas con escrituras simultáneas.
 
+En Azure, `AlmacenamientoAzure` guarda el archivo como un **append blob**: lo crea si no existe (`If-None-Match: *`; si otra réplica lo creó antes, sigue) y agrega la línea con `Append Block`, que Azure aplica de forma atómica. No hace falta leer ni reintentar. Si en esa clave ya hay un blob normal (*block blob*, por ejemplo subido a mano), la escritura falla con un mensaje claro y la API responde 503: hay que borrarlo para que el servicio lo cree de nuevo.
+
 `latencia_ms` mide el cálculo de características y la inferencia del modelo (sin incluir la escritura en el bucket).
 
 ## Variables de entorno
@@ -73,9 +75,13 @@ S3 no permite agregar al final de un objeto: `AlmacenamientoS3` lee el objeto co
 | `AMBIENTE` | `dev` | Ambiente que se informa y se registra |
 | `MODELO_PATH` | `/app/modelo/modelo.onnx` | Ruta del `.onnx` |
 | `MODELO_VERSION` | `desconocida` | Versión que se informa y se registra (la imagen la recibe como `ARG`) |
-| `S3_BUCKET` | `seguro-costo` | Bucket de las predicciones |
+| `ALMACENAMIENTO` | `s3` | Proveedor del bucket: `s3` o `azure` |
+| `S3_BUCKET` | `seguro-costo` | Bucket de las predicciones (con `s3`) |
 | `S3_ENDPOINT_URL` | vacío | Vacío = endpoint del proveedor de nube; local: `http://localhost:9100` |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION` | — | Credenciales del bucket (las lee boto3) |
+| `AZURE_STORAGE_CONTAINER` | `seguro-costo` | Contenedor de las predicciones (con `azure`) |
+| `AZURE_STORAGE_CONNECTION_STRING` | vacío | Cadena de conexión (Azurite en local o un secreto). Si está definida, tiene prioridad |
+| `AZURE_STORAGE_ACCOUNT_URL` | vacío | Sin cadena de conexión: `https://stsegurocosto1218.blob.core.windows.net`, con `DefaultAzureCredential` (identidad administrada en Container Apps, `az login` u OIDC; lee `AZURE_CLIENT_ID` y demás variables por su cuenta) |
 | `PREDICCIONES_CLAVE` | `predicciones/predicciones_{AMBIENTE}.txt` | Clave del archivo de predicciones |
 
 ## Desarrollo y pruebas
@@ -113,9 +119,20 @@ S3_ENDPOINT_URL=http://localhost:9100 AWS_ACCESS_KEY_ID=seguroadmin \
   uv run pytest -m integracion
 ```
 
+**Integración con Azure Blob** (marca `integracion_azure`): se ejecutan si `AZURE_STORAGE_CONNECTION_STRING` está definida y responde. Crean el contenedor si no existe, usan claves temporales en `pruebas-integracion/` y las borran al terminar. Cubren la creación del append blob, 20 escrituras concurrentes (20 líneas exactas), la lectura de un blob inexistente, la descarga, el error con un block blob y la API completa sobre Azure. En local se usan con [Azurite](https://learn.microsoft.com/azure/storage/common/storage-use-azurite), el emulador oficial:
+
+```bash
+docker run -d --rm --name azurite -p 10000:10000 mcr.microsoft.com/azure-storage/azurite \
+  azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck --loose
+# Cadena de conexión pública de desarrollo de Azurite (no es secreta)
+AZURE_STORAGE_CONNECTION_STRING="DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;" \
+  uv run pytest -m integracion_azure
+docker stop azurite
+```
+
 ## Imagen Docker
 
-El `.onnx` no está en el repositorio: el pipeline lo descarga del bucket a `api/modelo/modelo.onnx` antes de construir (la carpeta `modelo/` está en `.gitignore`).
+El `.onnx` no está en el repositorio: el pipeline lo descarga del bucket (`scripts/descargar_artefactos.py`, con este mismo módulo de almacenamiento) a `api/modelo/modelo.onnx` antes de construir (la carpeta `modelo/` está en `.gitignore`).
 
 ```bash
 docker build --build-arg MODELO_VERSION=v1 -t seguro-api:v1 api/

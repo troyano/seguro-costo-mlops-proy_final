@@ -18,7 +18,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from seguro_api import __version__
-from seguro_api.almacenamiento import Almacenamiento, AlmacenamientoS3, ErrorAlmacenamiento
+from seguro_api.almacenamiento import (
+    Almacenamiento,
+    ErrorAlmacenamiento,
+    crear_almacenamiento,
+)
 from seguro_api.caracteristicas import calcular_caracteristicas
 from seguro_api.config import Settings
 from seguro_api.modelo import Modelo, Predictor
@@ -68,7 +72,7 @@ def create_app(
     modelo: Predictor | None = None,
 ) -> FastAPI:
     """Crea la app. Las pruebas inyectan `almacenamiento` y `modelo`; si faltan, se crean
-    al arrancar a partir de `settings` (bucket S3 y el ONNX de MODELO_PATH)."""
+    al arrancar a partir de `settings` (bucket de ALMACENAMIENTO y el ONNX de MODELO_PATH)."""
     settings = settings or Settings()
     recursos: dict[str, Any] = {"almacenamiento": almacenamiento, "modelo": modelo}
 
@@ -78,9 +82,8 @@ def create_app(
             recursos["modelo"] = Modelo(settings.modelo_path)
             logger.info("Modelo %s cargado desde %s", settings.modelo_version, settings.modelo_path)
         if recursos["almacenamiento"] is None:
-            recursos["almacenamiento"] = AlmacenamientoS3(
-                settings.s3_bucket, endpoint_url=settings.s3_endpoint_url
-            )
+            recursos["almacenamiento"] = crear_almacenamiento(settings)
+            logger.info("Almacenamiento: %s", settings.almacenamiento)
         yield
 
     def _modelo() -> Predictor:
