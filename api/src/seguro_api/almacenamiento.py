@@ -7,17 +7,34 @@ Todo lo que el servicio lee o escribe en el almacenamiento pasa por el protocolo
 según `endpoint_url`. Agregar una línea no tiene append nativo en S3: se lee el objeto, se
 reescribe con la línea nueva y se usa escritura condicional (If-Match / If-None-Match) para
 no perder líneas cuando varias réplicas escriben a la vez.
+
+`AlmacenamientoAzure` sirve para Azure Blob Storage y para Azurite (emulador local). Las
+predicciones van en un *append blob*: Azure agrega cada bloque de forma atómica, así que no
+hace falta leer, reescribir ni reintentar.
+
+`crear_almacenamiento` elige la implementación según la variable ALMACENAMIENTO (s3 o azure).
 """
 
 import random
 import threading
 import time
+from contextlib import suppress
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import boto3
+from azure.core.exceptions import (
+    AzureError,
+    HttpResponseError,
+    ResourceExistsError,
+    ResourceNotFoundError,
+)
+from azure.identity import DefaultAzureCredential
+from azure.storage.blob import BlobServiceClient, LinearRetry
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
+
+from seguro_api.config import Settings
 
 if TYPE_CHECKING:
     from mypy_boto3_s3.client import S3Client
@@ -136,6 +153,80 @@ class AlmacenamientoS3(Almacenamiento):
         )
 
 
+class AlmacenamientoAzure(Almacenamiento):
+    """Contenedor de Azure Blob Storage (o Azurite) mediante azure-storage-blob.
+
+    Autenticación, en este orden:
+    1. `connection_string`: cadena de conexión (Azurite en local o un secreto guardado).
+    2. `account_url` con `DefaultAzureCredential`: identidad administrada en Container Apps,
+       `az login` en el equipo u OIDC en GitHub Actions. No hay llaves guardadas.
+    """
+
+    def __init__(
+        self,
+        contenedor: str,
+        connection_string: str | None = None,
+        account_url: str | None = None,
+        reintentos: int = 3,
+    ) -> None:
+        opciones: dict[str, Any] = {
+            # Sin estos valores, el SDK espera hasta 15 s entre reintentos y 60 s por lectura
+            "retry_policy": LinearRetry(backoff=1, retry_total=reintentos, random_jitter_range=1),
+            "connection_timeout": 5,
+            "read_timeout": 10,
+        }
+        if connection_string:
+            servicio = BlobServiceClient.from_connection_string(connection_string, **opciones)
+        elif account_url:
+            credencial = DefaultAzureCredential()
+            servicio = BlobServiceClient(account_url, credential=credencial, **opciones)
+        else:
+            raise ErrorAlmacenamiento(
+                "Falta la conexión a Azure: define AZURE_STORAGE_CONNECTION_STRING "
+                "o AZURE_STORAGE_ACCOUNT_URL."
+            )
+        self._contenedor = servicio.get_container_client(contenedor)
+
+    def _ruta(self, clave: str) -> str:
+        return f"azure://{self._contenedor.account_name}/{self._contenedor.container_name}/{clave}"
+
+    def descargar(self, clave: str, destino: Path) -> None:
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with destino.open("wb") as archivo:
+                self._contenedor.download_blob(clave).readinto(archivo)
+        except AzureError as exc:
+            destino.unlink(missing_ok=True)  # no deja un archivo a medias
+            raise ErrorAlmacenamiento(f"No se pudo descargar {self._ruta(clave)}: {exc}") from exc
+
+    def leer_texto(self, clave: str) -> str | None:
+        try:
+            contenido = self._contenedor.download_blob(clave).readall()
+        except ResourceNotFoundError:
+            return None
+        except AzureError as exc:
+            raise ErrorAlmacenamiento(f"No se pudo leer {self._ruta(clave)}: {exc}") from exc
+        return contenido.decode("utf-8")
+
+    def agregar_linea(self, clave: str, linea: str) -> None:
+        blob = self._contenedor.get_blob_client(clave)
+        try:
+            # Solo se crea si no existe; si ya existe (otra réplica lo creó antes), se sigue
+            with suppress(ResourceExistsError):
+                blob.create_append_blob(if_none_match="*")
+            blob.append_block(linea.encode("utf-8"))
+        except HttpResponseError as exc:
+            # El SDK de Storage agrega `error_code` (código x-ms-error-code de Azure)
+            if getattr(exc, "error_code", None) == "InvalidBlobType":
+                raise ErrorAlmacenamiento(
+                    f"{self._ruta(clave)} existe pero no es un append blob (¿se subió a mano?). "
+                    "Bórralo o renómbralo para que el servicio lo cree de nuevo."
+                ) from exc
+            raise ErrorAlmacenamiento(f"No se pudo escribir {self._ruta(clave)}: {exc}") from exc
+        except AzureError as exc:
+            raise ErrorAlmacenamiento(f"No se pudo escribir {self._ruta(clave)}: {exc}") from exc
+
+
 class AlmacenamientoMemoria(Almacenamiento):
     """Almacenamiento en memoria para las pruebas. `fallar=True` simula un bucket caído."""
 
@@ -164,3 +255,15 @@ class AlmacenamientoMemoria(Almacenamiento):
         self._revisar()
         with self._lock:
             self.objetos[clave] = self.objetos.get(clave, b"") + linea.encode("utf-8")
+
+
+def crear_almacenamiento(settings: Settings) -> Almacenamiento:
+    """Implementación según ALMACENAMIENTO: `s3` (por defecto) o `azure`."""
+    if settings.almacenamiento == "azure":
+        cadena = settings.azure_storage_connection_string
+        return AlmacenamientoAzure(
+            settings.azure_storage_container,
+            connection_string=cadena.get_secret_value() if cadena else None,
+            account_url=settings.azure_storage_account_url,
+        )
+    return AlmacenamientoS3(settings.s3_bucket, endpoint_url=settings.s3_endpoint_url)

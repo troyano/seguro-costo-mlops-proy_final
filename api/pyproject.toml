@@ -11,6 +11,8 @@ dependencies = [
     "numpy>=2.0,<2.3",
     "onnxruntime==1.32.0",
     "boto3>=1.36,<2",
+    "azure-storage-blob>=12.24,<13",
+    "azure-identity>=1.19,<2",
 ]
 
 [dependency-groups]
@@ -55,4 +57,5 @@ testpaths = ["tests"]
 addopts = "-ra --strict-markers"
 markers = [
     "integracion: usa el bucket real (S3_ENDPOINT_URL); se omite si no responde",
+    "integracion_azure: usa Azure Blob o Azurite (AZURE_STORAGE_CONNECTION_STRING); se omite si no responde",
 ]

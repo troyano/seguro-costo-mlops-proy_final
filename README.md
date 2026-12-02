@@ -53,7 +53,7 @@ make pipeline    # 3. test -> build -> promote -> smoke con el modelo de config/
 | Bucket: API S3 | `http://localhost:9100` |
 | Bucket: consola web | http://localhost:9101/rustfs/console/ (credenciales en [.env.example](.env.example)) |
 
-Para desplegar otro modelo, cambia `MODELO_VERSION` y `MODELO_URI` en [config/modelo.env](config/modelo.env) y vuelve a correr `make pipeline`. Si el modelo no cumple los umbrales (por ejemplo `v3-mala`), el pipeline se detiene en `test` y el ambiente sigue con la versión anterior. Detalle de cada etapa en [scripts/README.md](scripts/README.md). `make help` lista todos los objetivos.
+Para desplegar otro modelo, cambia `MODELO_VERSION` y `MODELO_CLAVE` en [config/modelo.env](config/modelo.env) y vuelve a correr `make pipeline`. Si el modelo no cumple los umbrales (por ejemplo `v3-mala`), el pipeline se detiene en `test` y el ambiente sigue con la versión anterior. Detalle de cada etapa en [scripts/README.md](scripts/README.md). `make help` lista todos los objetivos.
 
 ## Ramas
 

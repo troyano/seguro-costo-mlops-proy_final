@@ -37,9 +37,26 @@ make entrenar DATASET=/ruta/a/insurance.csv
 |---|---|---|
 | 1 | `preparar_datos.py` | Quita duplicados y parte 80/20 (`random_state=42`): `artefactos/entrenamiento.csv` (1.069 filas) y `artefactos/prueba.csv` (268). Verifica que ninguna fila de prueba esté en entrenamiento |
 | 2 | `entrenar.py` | Entrena v1, v2 y v3-mala, las exporta a ONNX, verifica que el ONNX dé lo mismo que scikit-learn (tolerancia 0,05 USD) y escribe `artefactos/<versión>/modelo.onnx` y `metadata.json` |
-| 3 | `publicar.py` | Sube todo al bucket (variables `S3_*` y `AWS_*`, ver `../.env.example`) |
+| 3 | `publicar.py` | Sube todo al bucket (variables `S3_*` y `AWS_*`, ver `../.env.example`). Con `ALMACENAMIENTO=azure`, a Azure Blob Storage (ver abajo) |
 
 `artefactos/` está ignorada por git.
+
+### Publicar en Azure Blob Storage
+
+`publicar.py` sube los mismos archivos, con las mismas claves, a un contenedor de Azure cuando `ALMACENAMIENTO=azure`. El contenedor debe existir (lo crea la infraestructura). Autenticación, en este orden:
+
+1. `AZURE_STORAGE_CONNECTION_STRING`, si está definida (por ejemplo, Azurite en local).
+2. Si no, `AZURE_STORAGE_ACCOUNT_URL` con `DefaultAzureCredential`: en el equipo basta `az login` con un usuario que tenga el rol *Storage Blob Data Contributor* sobre la cuenta.
+
+Con los artefactos ya generados (pasos 1 y 2), desde `entrenamiento/`:
+
+```bash
+az login
+ALMACENAMIENTO=azure \
+  AZURE_STORAGE_ACCOUNT_URL=https://stsegurocosto1218.blob.core.windows.net \
+  AZURE_STORAGE_CONTAINER=seguro-costo \
+  uv run python publicar.py --datos artefactos
+```
 
 ## Versiones
 

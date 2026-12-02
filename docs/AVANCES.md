@@ -17,12 +17,12 @@ Bitácora del equipo: Eduar Troyano Velásquez y Alexander Amador. Sigue el plan
 
 | Campo | Valor |
 |---|---|
-| Fase en curso | B1. Workflow de GitHub Actions (en espera de decisión) |
+| Fase en curso | C1. Nube: Azure (C1a terminada; siguen C1b y C1c) |
 | Último avance | Bloque A terminado: `make pipeline` (test → build → promote → smoke) funciona de punta a punta en local. La compuerta bloquea v3-mala |
-| Siguiente paso | Decidir cómo corre la etapa `test` en GitHub Actions mientras no haya bucket en la nube. Después, `ci-cd.yml` y la decisión de nube (C1) |
-| Bloqueos | La etapa `test` en GitHub Actions necesita descargar el modelo y `prueba.csv` de un bucket accesible desde GitHub; el bucket local no lo es y aún no hay nube. Opciones: (a) dejar `ci-cd.yml` completo con ejecución manual y activar el disparo por push en C1; (b) bucket temporal dentro del job; (c) workflow parcial sin artefactos |
+| Siguiente paso | C1b: publicar v1, v2, v3-mala y `prueba.csv` en `stsegurocosto1218`. C1c: Container Apps `dev` y `prod`. Después, `ci-cd.yml` (C2) |
+| Bloqueos | Ninguno. Pendientes con Alexander: credencial federada para `pull_request`, alerta de presupuesto y forma de acceso de las Container Apps al blob (identidad administrada o clave) |
 | Repo remoto | https://github.com/troyano/seguro-costo-mlops-proy_final (`prod` principal y protegida: solo por PR) |
-| Endpoints | Local (`dev`): UI http://localhost:8501, API http://localhost:8000/docs, consola del bucket http://localhost:9101/rustfs/console/ · Nube: por definir en C1 |
+| Endpoints | Local (`dev`): UI http://localhost:8501, API http://localhost:8000/docs, consola del bucket http://localhost:9101/rustfs/console/ · Nube (Azure Container Apps): por crear en C1c |
 
 ## Fases
 
@@ -38,7 +38,7 @@ Tres bloques: **A. Local**, **B. GitHub** y **C. Nube**.
 | A3. Pruebas | Alexander | 🟢 Terminada | PR #4 (junto con la API) |
 | A4. Pipeline local | Alexander | 🟢 Terminada | PR `feat/a4-pipeline-local` |
 | B1. GitHub | Eduar | 🟡 Remoto, ramas y protección hechos; workflow en espera de decisión | |
-| C1. Decisión de nube e infraestructura | Eduar · Alexander | ⚪ Pendiente | |
+| C1. Decisión de nube e infraestructura | Eduar · Alexander | 🟡 Azure elegido; C1a (almacenamiento) terminada | PR `feat/c1a-almacenamiento-azure` |
 | C2. Pipeline completo en la nube | Alexander | ⚪ Pendiente | |
 | C3. Ensayo completo | Ambos | ⚪ Pendiente | |
 | C4. Documentación | Alexander (README) · Eduar (`docs/`) | ⚪ Pendiente | |
@@ -63,6 +63,9 @@ Estados: ⚪ Pendiente · 🟡 En curso · 🟢 Terminada · 🔴 Bloqueada
 | 2026-12-01 | API: si la predicción no se puede registrar en el TXT, responde 503 y no devuelve el costo (el enunciado exige una línea por llamada). Hasta 5 reintentos ante 412/409 | Alexander |
 | 2026-12-01 | Interfaz con el tema, la paleta y la cabecera de la interfaz de la Unidad 2. Costo en formato español (`USD 12.345,60`) | Eduar |
 | 2026-12-01 | Descarga de artefactos en el pipeline con Python y `boto3` (`scripts/descargar_artefactos.py`), el mismo SDK de la API | Alexander |
+| 2026-12-01 | **Nube: Azure** (suscripción Azure for Students de Alexander, región Brazil South): Blob Storage `stsegurocosto1218` (contenedor `seguro-costo`) y Container Apps. Imágenes en **GHCR** para cuidar los créditos. GitHub Actions entra por OIDC (app `github-seguro-costo`, credenciales federadas para push a `dev` y `prod`) | Eduar y Alexander |
+| 2026-12-01 | `config/modelo.env` pasa de `MODELO_URI=s3://…` a `MODELO_CLAVE=modelos/…`: la referencia al modelo ya no depende del proveedor y el mismo archivo sirve en local (S3) y en Azure | Alexander |
+| 2026-12-01 | Predicciones en Azure con **append blob**: agregar una línea es atómico y no necesita la escritura condicional de S3 | Alexander |
 | 2026-12-01 | Puertos del bucket local: 9100 (API S3) y 9101 (consola), para no chocar con otros servicios en 9000/9001 | Eduar |
 
 ---
@@ -79,6 +82,17 @@ Plantilla para cada entrada (copiar arriba de la última):
 - **Siguiente paso:** …
 - **Bloqueos o dudas:** …
 ```
+
+### 2026-12-01 · Alexander · C1a. Almacenamiento en Azure
+
+- **Hecho:** `AlmacenamientoAzure` (append blob para el TXT; autenticación con cadena de conexión o `DefaultAzureCredential`) y fábrica `crear_almacenamiento` con `ALMACENAMIENTO=s3|azure`. `descargar_artefactos.py` usa el módulo de la API (único punto de acceso al bucket también en el pipeline). `publicar.py` publica en S3 o en Azure. `MODELO_CLAVE` independiente del proveedor.
+- **Commits / PR:** rama `feat/c1a-almacenamiento-azure`, PR a `dev`.
+- **Verificación:**
+  - ruff y mypy estricto. 63 pruebas sin variables. Integración con RustFS y Azurite, incluidas 20 escrituras concurrentes que dejan 20 líneas.
+  - `make test` contra RustFS: sin regresiones. Con `ALMACENAMIENTO=azure` contra Azurite: 73 de 73.
+  - **Contra Azure real** (`stsegurocosto1218`, con la sesión `az` de Eduar): crear el append blob, agregar 3 líneas, leer y descargar. Blob de prueba borrado.
+  - Imagen de la API: 371 MB (+29 MB por `azure-identity`), sin scikit-learn.
+- **Siguiente paso:** C1b y C1c.
 
 ### 2026-12-01 · Eduar · B1. GitHub (preparación)
 

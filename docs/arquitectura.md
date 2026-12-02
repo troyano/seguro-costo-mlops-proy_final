@@ -9,7 +9,7 @@ El sistema despliega de forma automática un modelo de regresión del **costo m�
 Este documento tiene **dos vistas** de la misma arquitectura:
 
 - **Solución local** (sección 2): todo corre en el equipo con Docker Compose y `make`. Es la que se construye primero, sin cuenta en la nube.
-- **Solución en la nube** (secciones 3 a 6): GitHub Actions ejecuta los **mismos scripts** y despliega en un proveedor. La nube **aún no está elegida** (AWS, Google Cloud o Azure): se decide al final, en la fase C1.
+- **Solución en la nube** (secciones 3 a 6): GitHub Actions ejecuta los **mismos scripts** y despliega en un proveedor. La nube elegida en la fase C1 es **Azure** (región Brazil South): Blob Storage para el bucket y Container Apps para los contenedores, con imágenes en GHCR. Se eligió por los créditos educativos disponibles. El cambio de proveedor se resolvió agregando `AlmacenamientoAzure` al módulo de almacenamiento, sin tocar el resto de la API. Las secciones 4 y 5 conservan la comparación de los tres proveedores.
 
 Las dos vistas comparten el código de la API y de la interfaz. Solo cambian el bucket, el registro de imágenes, quién ejecuta los scripts y dónde corren los contenedores.
 
@@ -18,7 +18,7 @@ Las dos vistas comparten el código de la API y de la interfaz. Solo cambian el 
 | Pieza | Papel |
 |---|---|
 | Bucket compatible con S3 | Guarda los modelos, los datos de prueba y los TXT de predicciones |
-| `config/modelo.env` | Versión y URI del modelo que usa la rama. Cambiar de modelo es un commit en la rama |
+| `config/modelo.env` | Versión del modelo que usa la rama y su clave dentro del bucket (`MODELO_CLAVE`), sin el proveedor ni el bucket, que salen del entorno. Cambiar de modelo es un commit en la rama |
 | `config/umbrales.yaml` | Compuerta de calidad: MAE ≤ 2.600 y R² ≥ 0,88 |
 | `api` | FastAPI y `onnxruntime`. Endpoints `GET /health`, `POST /predecir` y `GET /predicciones` |
 | `ui` | Streamlit. Llama a la API del mismo ambiente |
@@ -44,9 +44,14 @@ El código de la API no habla con el bucket en ningún otro lugar. El módulo ex
 |---|---|
 | Descargar | Baja un objeto a un archivo (por ejemplo, el `.onnx`) |
 | Leer texto | Lee un objeto de texto y devuelve su contenido y su ETag |
-| Agregar línea | Agrega una línea al TXT con escritura condicional (`If-Match`) y reintento |
+| Agregar línea | Agrega una línea al TXT sin perder escrituras simultáneas: en S3, escritura condicional (`If-Match`) y reintento; en Azure, un *append blob* |
 
-Hoy está implementado contra la **API de S3** con `endpoint_url` configurable, por eso sirve igual para RustFS en local y para un bucket real en la nube. Si se eligiera Azure Blob, solo se agregaría **otra implementación de este módulo**; el resto de la API no cambia.
+La variable `ALMACENAMIENTO` elige la implementación (función `crear_almacenamiento`); el resto de la API no cambia:
+
+- `s3` (por defecto): **API de S3** con `endpoint_url` configurable. Sirve para RustFS en local y para un bucket S3 en la nube.
+- `azure`: **Azure Blob Storage** con su SDK (`azure-storage-blob`). Se autentica con `AZURE_STORAGE_CONNECTION_STRING` (Azurite en local o un secreto) o, si no está, con `AZURE_STORAGE_ACCOUNT_URL` y `DefaultAzureCredential` (identidad administrada, `az login` u OIDC).
+
+`scripts/descargar_artefactos.py` usa el mismo módulo, así que el pipeline también tiene un solo punto de acceso al bucket.
 
 ## 2. Solución local
 
@@ -195,13 +200,13 @@ Cada pieza genérica tiene un servicio equivalente en los tres proveedores candi
 | Ejecución del contenedor | Amazon ECS sobre una EC2, o AWS App Runner | Cloud Run | Azure Container Apps o App Service |
 | Credenciales de GitHub Actions (OIDC) | Proveedor OIDC de IAM y un rol de IAM que GitHub asume | Workload Identity Federation | Credencial federada en una aplicación de Microsoft Entra ID |
 | Compatibilidad con la API de S3 | Nativa | Interoperabilidad con S3 mediante claves HMAC | No. Blob Storage necesita su propio SDK |
-| Efecto en el módulo de almacenamiento | Ninguno: cambia `endpoint_url` y las credenciales | Ninguno si se usa la interoperabilidad (con claves HMAC, que son llaves guardadas) | Se agrega otra implementación del módulo con el SDK de Azure Blob |
+| Efecto en el módulo de almacenamiento | Ninguno: cambia `endpoint_url` y las credenciales | Ninguno si se usa la interoperabilidad (con claves HMAC, que son llaves guardadas) | Implementación propia con el SDK de Azure Blob: `AlmacenamientoAzure`, con `ALMACENAMIENTO=azure` (ya implementada) |
 | Precios y free tier | Se verifican en C1 | Se verifican en C1 | Se verifican en C1 |
 
 Notas:
 
 - En Google Cloud, la interoperabilidad con S3 usa claves HMAC, que son llaves de larga duración. Si se quisiera evitarlas, habría que escribir una implementación del módulo con el SDK de Cloud Storage.
-- Hay que comprobar en C1 que el proveedor elegido acepte la escritura condicional (`If-Match`) sobre el TXT, porque el registro de predicciones depende de ella.
+- El registro de predicciones necesita agregar líneas sin perder escrituras simultáneas. En S3 se usa la escritura condicional (`If-Match`). En Azure no hace falta: el TXT es un *append blob* y Azure agrega cada bloque de forma atómica (`Append Block`), sin leer ni reintentar. Probado contra Azurite, el emulador oficial.
 
 ## 5. Criterios para elegir la nube
 
@@ -222,7 +227,7 @@ El **código de la API y de la interfaz no cambia**. Lo que cambia es configurac
 
 | Aspecto | Local | Nube |
 |---|---|---|
-| Endpoint del bucket y credenciales | `S3_ENDPOINT_URL=http://localhost:9100` y claves locales de RustFS | Endpoint del bucket del proveedor (o el predeterminado en AWS) y credenciales por OIDC |
+| Endpoint del bucket y credenciales | `S3_ENDPOINT_URL=http://localhost:9100` y claves locales de RustFS | En Azure: `ALMACENAMIENTO=azure`, `AZURE_STORAGE_ACCOUNT_URL` y credenciales por OIDC o identidad administrada. En otro proveedor: su endpoint y sus credenciales |
 | Registro de imágenes | Imágenes locales de Docker, sin registro | Registro del proveedor (ECR, Artifact Registry o Azure Container Registry) |
 | Paso `promote` | Levanta `api` y `ui` con Docker Compose | Actualiza el servicio del ambiente (ECS, Cloud Run, Container Apps o similar) con la imagen nueva |
 | Quién ejecuta los scripts | La persona, con `make` | GitHub Actions, con los mismos scripts de `scripts/` |
@@ -264,5 +269,6 @@ sequenceDiagram
 Puntos clave:
 
 - El modelo se carga una vez al iniciar la API; cada petición solo ejecuta `onnxruntime`.
-- El TXT se actualiza con **leer, agregar y escribir condicionalmente**: si dos instancias escriben a la vez, la segunda recibe 412, relee el archivo y reintenta. Así no se pierden líneas.
+- En S3 (el diagrama), el TXT se actualiza con **leer, agregar y escribir condicionalmente**: si dos instancias escriben a la vez, la segunda recibe 412, relee el archivo y reintenta. Así no se pierden líneas.
+- En Azure, el TXT es un *append blob*: el paso 6 se reduce a crear el blob si no existe (`If-None-Match: *`) y a un `Append Block`, que Azure aplica de forma atómica. No hay lectura previa ni reintentos.
 - La respuesta incluye la versión del modelo y el ambiente, que es lo que verifica la etapa `smoke`.
