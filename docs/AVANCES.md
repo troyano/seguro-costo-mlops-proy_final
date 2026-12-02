@@ -17,12 +17,12 @@ Bitácora del equipo: Eduar Troyano Velásquez y Alexander Amador. Sigue el plan
 
 | Campo | Valor |
 |---|---|
-| Fase en curso | A1. Entrenamiento |
-| Último avance | A0 terminada: repo local con `dev` y `prod`, estructura base y bucket local (RustFS) funcionando con `make bucket-up` |
-| Siguiente paso | A1: llevar los scripts de verificación ONNX a `entrenamiento/`, publicar v1, v2, v3-mala y `prueba.csv` en el bucket local |
+| Fase en curso | A2a. API · A2b. Interfaz · Documentación de arquitectura (en paralelo) |
+| Último avance | A1 terminada: `make entrenar` publica v1, v2, v3-mala y `prueba.csv` en el bucket local |
+| Siguiente paso | API con onnxruntime y módulo de almacenamiento, interfaz Streamlit y documentación de la arquitectura local y en la nube |
 | Bloqueos | Ninguno |
-| Repo remoto | Aún no existe (se crea en B1, o antes si Alexander necesita empezar A2a) |
-| Endpoints | Local: por definir en A4 (prod 8000/8501, dev 8001/8502) · Nube: por definir en C1 |
+| Repo remoto | https://github.com/troyano/seguro-costo-mlops-proy_final (`prod` principal y protegida: solo por PR) |
+| Endpoints | Local (un solo ambiente, `dev`): API 8000 y UI 8501, en A4 · Nube: por definir en C1 |
 
 ## Fases
 
@@ -31,7 +31,7 @@ Tres bloques: **A. Local**, **B. GitHub** y **C. Nube**.
 | Fase | Responsable | Estado | Cierre (PR o commit) |
 |---|---|---|---|
 | A0. Repo local y estructura base | Eduar | 🟢 Terminada | Primer commit en `dev` |
-| A1. Entrenamiento | Eduar | 🟡 En curso | |
+| A1. Entrenamiento | Eduar | 🟢 Terminada | PR `feat/a1-entrenamiento` |
 | A2a. API | Alexander | ⚪ Pendiente | |
 | A2b. Interfaz | Eduar | ⚪ Pendiente | |
 | A3. Pruebas | Alexander | ⚪ Pendiente | |
@@ -54,6 +54,10 @@ Estados: ⚪ Pendiente · 🟡 En curso · 🟢 Terminada · 🔴 Bloqueada
 | 2026-12-01 | Fases repartidas entre los dos, con commits de cada uno y este registro en el repo | Eduar |
 | 2026-12-01 | Local primero: bucket compatible con S3 en Docker, dos ambientes con Docker Compose y el pipeline como scripts con `make`. Después GitHub y, al final, la nube | Eduar |
 | 2026-12-01 | Bucket local: **RustFS 1.0.7** (Apache 2.0) en lugar de MinIO, cuyas imágenes ya no se publican en Docker Hub ni en Quay. Se probaron RustFS, SeaweedFS y VersityGW: los tres soportan escritura condicional `If-Match` (412 si el objeto cambió), que necesita el registro de predicciones. Se eligió RustFS por su consola web | Eduar |
+| 2026-12-01 | Flujo con remoto: cada fase en una rama de feature con PR a `dev`. Los PR de Eduar los aprueba Alexander y viceversa. `prod` solo recibe el PR final, cuando todo funcione en local | Eduar y Alexander |
+| 2026-12-01 | En local, un solo ambiente (`dev`) con 2 contenedores: `api` y `ui` | Eduar |
+| 2026-12-01 | El dataset queda fuera del repo (`../insurance.csv`), porque de él salen los datos de prueba, que no pueden estar en el repositorio. Su fuente se documenta en `entrenamiento/README.md` | Eduar |
+| 2026-12-01 | Publicación en el bucket con Python y `boto3` (`publicar.py`) en lugar de `publicar.sh`, porque el equipo no tiene AWS CLI instalado y es el mismo SDK que usa la API | Eduar |
 | 2026-12-01 | Puertos del bucket local: 9100 (API S3) y 9101 (consola), para no chocar con otros servicios en 9000/9001 | Eduar |
 
 ---
@@ -70,6 +74,18 @@ Plantilla para cada entrada (copiar arriba de la última):
 - **Siguiente paso:** …
 - **Bloqueos o dudas:** …
 ```
+
+### 2026-12-01 · Eduar · A1. Entrenamiento
+
+- **Hecho:** `entrenamiento/` con `pyproject.toml` (scikit-learn 1.7.0, skl2onnx 1.20.0, onnxruntime 1.32.0, boto3), `caracteristicas.py`, `preparar_datos.py`, `entrenar.py` y `publicar.py`. Objetivo `make entrenar` (variable `DATASET`, por defecto `../insurance.csv`). README con la fuente, la licencia y el checksum del dataset.
+- **Commits / PR:** rama `feat/a1-entrenamiento`, PR a `dev`.
+- **Verificación:**
+  - `make entrenar` sobre el bucket local: 1.338 filas, 1 duplicada eliminada, 1.069 de entrenamiento y 268 de prueba, sin filas comunes.
+  - v1: MAE 2.408,06 y R² 0,9050 · v2: MAE 2.275,67 y R² 0,9076 · v3-mala: MAE 9.546,18 y R² 0,1349.
+  - Diferencia máxima ONNX frente a scikit-learn: 0,0049 USD.
+  - 7 objetos publicados en `s3://seguro-costo/`. Ruff en verde.
+- **Siguiente paso:** A2a (API), A2b (interfaz) y documentación de la arquitectura, en paralelo.
+- **Bloqueos o dudas:** ninguno.
 
 ### 2026-12-01 · Eduar · A0. Repo local y estructura base
 
