@@ -3,7 +3,14 @@
 # scripts/ para que GitHub Actions ejecute exactamente lo mismo que se corre en local.
 
 AMBIENTE ?= dev
-S3_BUCKET ?= seguro-costo
+DATASET ?= $(CURDIR)/../insurance.csv
+
+# Valores locales por defecto (bucket RustFS). En la nube se sobrescriben por entorno.
+export S3_BUCKET ?= seguro-costo
+export S3_ENDPOINT_URL ?= http://localhost:9100
+export AWS_ACCESS_KEY_ID ?= seguroadmin
+export AWS_SECRET_ACCESS_KEY ?= seguro-local-123
+export AWS_DEFAULT_REGION ?= us-east-1
 AWS := docker compose run --rm --no-deps --entrypoint aws bucket-init --endpoint-url http://bucket:9000
 
 .DEFAULT_GOAL := help
@@ -31,8 +38,12 @@ bucket-reset: ## Borra el bucket local y sus datos (pide confirmación)
 	docker compose down -v
 
 # --- Etapas del pipeline (se implementan en las fases A1 a A4) ---
-entrenar: ## [A1] Entrena v1, v2 y v3-mala, exporta a ONNX y publica en el bucket
-	@echo "Pendiente: fase A1 (entrenamiento)."; exit 1
+entrenar: ## [A1] Prepara datos, entrena v1/v2/v3-mala, exporta a ONNX y publica en el bucket (DATASET=ruta)
+	@test -f "$(DATASET)" || { echo "No existe el dataset: $(DATASET) (ver entrenamiento/README.md)"; exit 1; }
+	cd entrenamiento && uv sync --locked && \
+	  uv run python preparar_datos.py --csv "$(DATASET)" --salida artefactos && \
+	  uv run python entrenar.py --datos artefactos && \
+	  uv run python publicar.py --datos artefactos
 
 test: ## [A3] Etapa test: baja modelo y datos de prueba del bucket y corre las pruebas
 	@echo "Pendiente: fase A3 (pruebas)."; exit 1
