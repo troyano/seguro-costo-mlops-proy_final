@@ -17,12 +17,12 @@ Bitácora del equipo: Eduar Troyano Velásquez y Alexander Amador. Sigue el plan
 
 | Campo | Valor |
 |---|---|
-| Fase en curso | A2a. API · A2b. Interfaz · Documentación de arquitectura (en paralelo) |
-| Último avance | A1 terminada: `make entrenar` publica v1, v2, v3-mala y `prueba.csv` en el bucket local |
-| Siguiente paso | API con onnxruntime y módulo de almacenamiento, interfaz Streamlit y documentación de la arquitectura local y en la nube |
+| Fase en curso | B1. Workflow de GitHub Actions |
+| Último avance | Bloque A terminado: `make pipeline` (test → build → promote → smoke) funciona de punta a punta en local. La compuerta bloquea v3-mala |
+| Siguiente paso | B1: `ci-cd.yml` que ejecute los mismos scripts en GitHub Actions. Después, la decisión de nube (C1) |
 | Bloqueos | Ninguno |
 | Repo remoto | https://github.com/troyano/seguro-costo-mlops-proy_final (`prod` principal y protegida: solo por PR) |
-| Endpoints | Local (un solo ambiente, `dev`): API 8000 y UI 8501, en A4 · Nube: por definir en C1 |
+| Endpoints | Local (`dev`): API http://localhost:8000 y UI http://localhost:8501 · Nube: por definir en C1 |
 
 ## Fases
 
@@ -31,11 +31,12 @@ Tres bloques: **A. Local**, **B. GitHub** y **C. Nube**.
 | Fase | Responsable | Estado | Cierre (PR o commit) |
 |---|---|---|---|
 | A0. Repo local y estructura base | Eduar | 🟢 Terminada | Primer commit en `dev` |
-| A1. Entrenamiento | Eduar | 🟢 Terminada | PR `feat/a1-entrenamiento` |
-| A2a. API | Alexander | ⚪ Pendiente | |
-| A2b. Interfaz | Eduar | ⚪ Pendiente | |
-| A3. Pruebas | Alexander | ⚪ Pendiente | |
-| A4. Pipeline local | Alexander | ⚪ Pendiente | |
+| A1. Entrenamiento | Eduar | 🟢 Terminada | PR #1 |
+| Documentación de arquitectura (local y nube) | Eduar | 🟢 Terminada | PR #2 |
+| A2a. API | Alexander | 🟢 Terminada | PR #4 |
+| A2b. Interfaz | Eduar | 🟢 Terminada | PR #3 |
+| A3. Pruebas | Alexander | 🟢 Terminada | PR #4 (junto con la API) |
+| A4. Pipeline local | Alexander | 🟢 Terminada | PR `feat/a4-pipeline-local` |
 | B1. GitHub | Eduar | ⚪ Pendiente | |
 | C1. Decisión de nube e infraestructura | Eduar · Alexander | ⚪ Pendiente | |
 | C2. Pipeline completo en la nube | Alexander | ⚪ Pendiente | |
@@ -52,12 +53,16 @@ Estados: ⚪ Pendiente · 🟡 En curso · 🟢 Terminada · 🔴 Bloqueada
 | 2026-12-01 | Modelo: regresión del costo del seguro médico, reentrenada desde el dataset de Kaggle con el enfoque de RiskGuard, exportada a ONNX | Eduar |
 | 2026-12-01 | Versiones v1 (prod), v2 (nueva) y v3-mala (bloqueada). Umbral MAE ≤ 2.600 y R² ≥ 0,88 | Eduar |
 | 2026-12-01 | Fases repartidas entre los dos, con commits de cada uno y este registro en el repo | Eduar |
-| 2026-12-01 | Local primero: bucket compatible con S3 en Docker, dos ambientes con Docker Compose y el pipeline como scripts con `make`. Después GitHub y, al final, la nube | Eduar |
+| 2026-12-01 | Local primero: bucket compatible con S3 en Docker, Docker Compose y el pipeline como scripts con `make`. Después GitHub y, al final, la nube | Eduar |
 | 2026-12-01 | Bucket local: **RustFS 1.0.7** (Apache 2.0) en lugar de MinIO, cuyas imágenes ya no se publican en Docker Hub ni en Quay. Se probaron RustFS, SeaweedFS y VersityGW: los tres soportan escritura condicional `If-Match` (412 si el objeto cambió), que necesita el registro de predicciones. Se eligió RustFS por su consola web | Eduar |
 | 2026-12-01 | Flujo con remoto: cada fase en una rama de feature con PR a `dev`. Los PR de Eduar los aprueba Alexander y viceversa. `prod` solo recibe el PR final, cuando todo funcione en local | Eduar y Alexander |
 | 2026-12-01 | En local, un solo ambiente (`dev`) con 2 contenedores: `api` y `ui` | Eduar |
 | 2026-12-01 | El dataset queda fuera del repo (`../insurance.csv`), porque de él salen los datos de prueba, que no pueden estar en el repositorio. Su fuente se documenta en `entrenamiento/README.md` | Eduar |
 | 2026-12-01 | Publicación en el bucket con Python y `boto3` (`publicar.py`) en lugar de `publicar.sh`, porque el equipo no tiene AWS CLI instalado y es el mismo SDK que usa la API | Eduar |
+| 2026-12-01 | Aprobación cruzada desde el equipo de Eduar con las dos cuentas en `gh`. El token de grano fino de Alexander no podía aprobar en un repo ajeno y se reemplazó por uno clásico (`repo`, `workflow`, `read:org`). Los PR #1 y #2 se fusionaron sin revisión registrada; desde el #3 cada PR tiene autor y aprobador distintos | Eduar y Alexander |
+| 2026-12-01 | API: si la predicción no se puede registrar en el TXT, responde 503 y no devuelve el costo (el enunciado exige una línea por llamada). Hasta 5 reintentos ante 412/409 | Alexander |
+| 2026-12-01 | Interfaz con el tema, la paleta y la cabecera de la interfaz de la Unidad 2. Costo en formato español (`USD 12.345,60`) | Eduar |
+| 2026-12-01 | Descarga de artefactos en el pipeline con Python y `boto3` (`scripts/descargar_artefactos.py`), el mismo SDK de la API | Alexander |
 | 2026-12-01 | Puertos del bucket local: 9100 (API S3) y 9101 (consola), para no chocar con otros servicios en 9000/9001 | Eduar |
 
 ---
@@ -74,6 +79,29 @@ Plantilla para cada entrada (copiar arriba de la última):
 - **Siguiente paso:** …
 - **Bloqueos o dudas:** …
 ```
+
+### 2026-12-01 · Alexander · A4. Pipeline local
+
+- **Hecho:** etapas del pipeline como scripts en `scripts/`: `descargar_artefactos.py`, `etapa_test.sh`, `etapa_build.sh`, `etapa_promote.sh` y `prueba_humo.py`. Servicios `api` y `ui` en `docker-compose.yml`. Objetivos `make test`, `build`, `promote`, `smoke`, `pipeline` y `app-down`. Documentación en `scripts/README.md` y en el README.
+- **Commits / PR:** rama `feat/a4-pipeline-local`, PR a `dev`.
+- **Verificación:**
+  - `make pipeline` con v1: `test` con 59 pruebas de la API (incluidas las obligatorias con el modelo y los datos descargados del bucket) y 23 de la interfaz. `build`: `seguro-api` de 342 MB y `seguro-ui` de 580 MB. `promote`: los dos contenedores sanos. `smoke`: versión v1, predicción de 42.757,45 USD, línea en el TXT e interfaz respondiendo.
+  - Cambio a v2 en `config/modelo.env`: el pipeline completo despliega v2 (40.418,67 USD para el mismo asegurado).
+  - Cambio a v3-mala: el pipeline se detiene en `test` (MAE 9.546 > 2.600 y fumador sin efecto). No se construye ni se despliega nada y el ambiente sigue en v2.
+  - `config/modelo.env` restaurado a v1 y v1 redesplegado. El TXT muestra la secuencia v1 → v2 → v1.
+- **Siguiente paso:** B1 (`ci-cd.yml`).
+- **Bloqueos o dudas:** ninguno.
+
+### 2026-12-01 · Alexander · A2a. API y A3. Pruebas
+
+- **Hecho:** paquete `seguro_api`: `/health`, `/predecir` y `/predicciones`. Modelo con onnxruntime, al que se le pasan solo las entradas que declara. Características iguales a las del entrenamiento. `almacenamiento.py` como único punto de acceso al bucket (S3 y memoria) con escritura condicional. Dockerfile sin scikit-learn.
+- **Commits / PR:** PR #4 (aprobado por Eduar).
+- **Verificación:** ruff, mypy estricto y 59 pruebas. Pruebas obligatorias: v1 y v2 pasan, v3-mala falla. 20 escrituras concurrentes dejan 20 líneas.
+
+### 2026-12-01 · Eduar · A2b. Interfaz y documentación de arquitectura
+
+- **Hecho:** interfaz Streamlit de una página con el tema de la Unidad 2 (PR #3, aprobado por Alexander). `docs/arquitectura.md` con las soluciones local y en la nube, la correspondencia AWS / Google Cloud / Azure y los criterios de la decisión D3 (PR #2).
+- **Verificación:** 23 pruebas de la interfaz. Los 3 diagramas Mermaid se dibujan con mermaid-cli.
 
 ### 2026-12-01 · Eduar · A1. Entrenamiento
 

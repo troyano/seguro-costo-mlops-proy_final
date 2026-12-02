@@ -38,23 +38,29 @@ Estima el **costo médico anual** de un asegurado (USD) a partir de su edad, sex
 
 ## Ejecución local
 
-Requisitos: Docker con Compose, `make` y [uv](https://docs.astral.sh/uv/).
+Requisitos: Docker con Compose, `make`, `python3` y [uv](https://docs.astral.sh/uv/). En local hay un solo ambiente (`dev`).
 
 ```bash
-make help        # lista los objetivos disponibles
-make bucket-up   # levanta el bucket local (RustFS, compatible con S3) y crea el bucket
-make bucket-ls   # lista su contenido
+make bucket-up   # 1. levanta el bucket local (RustFS, compatible con S3) y crea el bucket
+make entrenar    # 2. publica v1, v2, v3-mala y los datos de prueba en el bucket (una vez; ver entrenamiento/README.md)
+make pipeline    # 3. test -> build -> promote -> smoke con el modelo de config/modelo.env
 ```
 
-- API S3 del bucket local: `http://localhost:9100`
-- Consola web: http://localhost:9101/rustfs/console/ (credenciales en [.env.example](.env.example))
+| Servicio | Dirección |
+|---|---|
+| Interfaz (Streamlit) | http://localhost:8501 |
+| API (FastAPI) y Swagger | http://localhost:8000/docs |
+| Bucket: API S3 | `http://localhost:9100` |
+| Bucket: consola web | http://localhost:9101/rustfs/console/ (credenciales en [.env.example](.env.example)) |
+
+Para desplegar otro modelo, cambia `MODELO_VERSION` y `MODELO_URI` en [config/modelo.env](config/modelo.env) y vuelve a correr `make pipeline`. Si el modelo no cumple los umbrales (por ejemplo `v3-mala`), el pipeline se detiene en `test` y el ambiente sigue con la versión anterior. Detalle de cada etapa en [scripts/README.md](scripts/README.md). `make help` lista todos los objetivos.
 
 ## Ramas
 
-| Rama | Ambiente |
+| Rama | Papel |
 |---|---|
-| `dev` | Desarrollo (rama por defecto) |
-| `prod` | Producción |
+| `prod` | Producción. Rama principal, protegida: solo recibe cambios por pull request |
+| `dev` | Desarrollo. Recibe las ramas de feature por pull request |
 
 Cada rama tiene su propio endpoint. Los cambios entran a `dev` por pull request y pasan a `prod` con un pull request `dev → prod`. Detalles en [CONTRIBUTING.md](CONTRIBUTING.md).
 

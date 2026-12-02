@@ -1,8 +1,12 @@
 # Entorno local completo (D14 del plan: local primero).
 #
-# Fase A0: bucket compatible con S3 (RustFS) y su inicialización.
-# Fases siguientes: se agregan los servicios api (puerto 8000) y ui (puerto 8501)
-# de un solo ambiente local (dev). La api lee el modelo de este bucket.
+# Un solo ambiente local (dev):
+#   bucket       RustFS, compatible con S3 (API 9100, consola 9101)
+#   bucket-init  crea el bucket con AWS CLI
+#   api          FastAPI + onnxruntime, con el modelo dentro de la imagen (puerto 8000)
+#   ui           Streamlit, llama a la api (puerto 8501)
+# Las imágenes de api y ui las construye `make build` (etapa build del pipeline),
+# que antes descarga el modelo del bucket. `make promote` las despliega.
 
 name: seguro-costo
 
@@ -48,6 +52,30 @@ services:
         fi
         aws --endpoint-url http://bucket:9000 s3 ls
     restart: "no"
+
+  api:
+    image: seguro-api:${AMBIENTE:-dev}
+    depends_on:
+      - bucket
+    environment:
+      <<: *credenciales-s3
+      AMBIENTE: ${AMBIENTE:-dev}
+      S3_BUCKET: ${S3_BUCKET:-seguro-costo}
+      S3_ENDPOINT_URL: http://bucket:9000
+    ports:
+      - "${API_PORT:-8000}:8000"
+    restart: unless-stopped
+
+  ui:
+    image: seguro-ui:${AMBIENTE:-dev}
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "${UI_PORT:-8501}:8501"
+    restart: unless-stopped
 
 volumes:
   bucket-datos:
