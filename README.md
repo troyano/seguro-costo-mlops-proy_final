@@ -32,6 +32,7 @@ Estima el **costo médico anual** de un asegurado (USD) a partir de su edad, sex
 | [`infra/`](infra/) | Definiciones de la infraestructura en la nube |
 | [`docs/`](docs/) | Documentación y registro de avances |
 | [`docs/arquitectura.md`](docs/arquitectura.md) | Arquitectura local y en la nube, con diagramas |
+| [`docs/infraestructura-azure.md`](docs/infraestructura-azure.md) | Recursos, permisos y secretos de Azure (nube elegida) |
 | `docker-compose.yml` | Entorno local (un solo ambiente, `dev`): bucket compatible con S3 y, más adelante, los contenedores `api` y `ui` |
 | `Makefile` | Atajos (`make help`) |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Flujo de ramas y convención de commits |
