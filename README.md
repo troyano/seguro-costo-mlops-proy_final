@@ -31,7 +31,8 @@ Estima el **costo médico anual** de un asegurado (USD) a partir de su edad, sex
 | [`scripts/`](scripts/) | Etapas del pipeline como scripts: los usan `make` en local y GitHub Actions |
 | [`infra/`](infra/) | Definiciones de la infraestructura en la nube |
 | [`docs/`](docs/) | Documentación y registro de avances |
-| `docker-compose.yml` | Entorno local: bucket compatible con S3 y, más adelante, los ambientes `dev` y `prod` |
+| [`docs/arquitectura.md`](docs/arquitectura.md) | Arquitectura local y en la nube, con diagramas |
+| `docker-compose.yml` | Entorno local (un solo ambiente, `dev`): bucket compatible con S3 y, más adelante, los contenedores `api` y `ui` |
 | `Makefile` | Atajos (`make help`) |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Flujo de ramas y convención de commits |
 

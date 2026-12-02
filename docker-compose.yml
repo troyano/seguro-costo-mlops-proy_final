@@ -1,8 +1,8 @@
 # Entorno local completo (D14 del plan: local primero).
 #
 # Fase A0: bucket compatible con S3 (RustFS) y su inicialización.
-# Fases siguientes: se agregan los servicios api y ui de cada ambiente
-# (prod en 8000/8501, dev en 8001/8502), que leen el modelo de este bucket.
+# Fases siguientes: se agregan los servicios api (puerto 8000) y ui (puerto 8501)
+# de un solo ambiente local (dev). La api lee el modelo de este bucket.
 
 name: seguro-costo
 
