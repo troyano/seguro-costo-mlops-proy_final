@@ -17,12 +17,12 @@ Bitácora del equipo: Eduar Troyano Velásquez y Alexander Amador. Sigue el plan
 
 | Campo | Valor |
 |---|---|
-| Fase en curso | C1. Nube: Azure (C1a terminada; siguen C1b y C1c) |
+| Fase en curso | C2. Workflow `ci-cd.yml` con Azure |
 | Último avance | Bloque A terminado: `make pipeline` (test → build → promote → smoke) funciona de punta a punta en local. La compuerta bloquea v3-mala |
-| Siguiente paso | C1b: publicar v1, v2, v3-mala y `prueba.csv` en `stsegurocosto1218`. C1c: Container Apps `dev` y `prod`. Después, `ci-cd.yml` (C2) |
-| Bloqueos | Ninguno. Pendientes con Alexander: credencial federada para `pull_request`, alerta de presupuesto y forma de acceso de las Container Apps al blob (identidad administrada o clave) |
+| Siguiente paso | C2: `ci-cd.yml` (test → build/promote → smoke) con login OIDC, push a GHCR y actualización de la Container App de cada rama |
+| Bloqueos | Ninguno |
 | Repo remoto | https://github.com/troyano/seguro-costo-mlops-proy_final (`prod` principal y protegida: solo por PR) |
-| Endpoints | Local (`dev`): UI http://localhost:8501, API http://localhost:8000/docs, consola del bucket http://localhost:9101/rustfs/console/ · Nube (Azure Container Apps): por crear en C1c |
+| Endpoints | Local: UI http://localhost:8501 y API http://localhost:8000/docs · Nube: ver [infraestructura-azure.md](infraestructura-azure.md#endpoints) (`dev` y `prod`, interfaz y API) |
 
 ## Fases
 
@@ -38,7 +38,7 @@ Tres bloques: **A. Local**, **B. GitHub** y **C. Nube**.
 | A3. Pruebas | Alexander | 🟢 Terminada | PR #4 (junto con la API) |
 | A4. Pipeline local | Alexander | 🟢 Terminada | PR `feat/a4-pipeline-local` |
 | B1. GitHub | Eduar | 🟡 Remoto, ramas y protección hechos; workflow en espera de decisión | |
-| C1. Decisión de nube e infraestructura | Eduar · Alexander | 🟡 Azure elegido; C1a (almacenamiento) terminada | PR `feat/c1a-almacenamiento-azure` |
+| C1. Decisión de nube e infraestructura | Eduar · Alexander | 🟢 Azure: almacenamiento (C1a), modelos publicados (C1b) y Container Apps `dev` y `prod` (C1c) | PR #7 y `docs/infraestructura-azure` |
 | C2. Pipeline completo en la nube | Alexander | ⚪ Pendiente | |
 | C3. Ensayo completo | Ambos | ⚪ Pendiente | |
 | C4. Documentación | Alexander (README) · Eduar (`docs/`) | ⚪ Pendiente | |
@@ -66,6 +66,7 @@ Estados: ⚪ Pendiente · 🟡 En curso · 🟢 Terminada · 🔴 Bloqueada
 | 2026-12-01 | **Nube: Azure** (suscripción Azure for Students de Alexander, región Brazil South): Blob Storage `stsegurocosto1218` (contenedor `seguro-costo`) y Container Apps. Imágenes en **GHCR** para cuidar los créditos. GitHub Actions entra por OIDC (app `github-seguro-costo`, credenciales federadas para push a `dev` y `prod`) | Eduar y Alexander |
 | 2026-12-01 | `config/modelo.env` pasa de `MODELO_URI=s3://…` a `MODELO_CLAVE=modelos/…`: la referencia al modelo ya no depende del proveedor y el mismo archivo sirve en local (S3) y en Azure | Alexander |
 | 2026-12-01 | Predicciones en Azure con **append blob**: agregar una línea es atómico y no necesita la escritura condicional de S3 | Alexander |
+| 2026-12-01 | Container Apps: un par `api` + `ui` por rama (Azure publica un solo puerto por app), con escala a cero, 0,25 vCPU y 0,5 GiB. Acceso al blob con la identidad administrada `id-seguro-costo-apps` (sin claves). Las dos ramas tienen endpoint, como exige el enunciado | Eduar y Alexander |
 | 2026-12-01 | Puertos del bucket local: 9100 (API S3) y 9101 (consola), para no chocar con otros servicios en 9000/9001 | Eduar |
 
 ---
@@ -82,6 +83,18 @@ Plantilla para cada entrada (copiar arriba de la última):
 - **Siguiente paso:** …
 - **Bloqueos o dudas:** …
 ```
+
+### 2026-12-01 · Eduar · C1b y C1c. Modelos en Azure y Container Apps
+
+- **Hecho:**
+  - C1b: v1, v2, v3-mala y `prueba.csv` publicados en `stsegurocosto1218` con `publicar.py` (`ALMACENAMIENTO=azure`).
+  - C1c: entorno `cae-seguro-costo` y las apps `ca-seguro-api-dev`, `ca-seguro-ui-dev`, `ca-seguro-api-prod` y `ca-seguro-ui-prod` (Brazil South), con las imágenes iniciales en GHCR (API con v1).
+  - Alexander creó la credencial federada `github-pr`, la identidad `id-seguro-costo-apps` con su rol y el presupuesto (20 USD/mes, alertas al 50 % y 80 %).
+  - Documentación en `docs/infraestructura-azure.md`.
+- **Verificación:**
+  - `make test` contra Azure real: 68 pruebas de la API y 23 de la interfaz. El modelo bajado de Azure tiene el mismo SHA-256 que el local.
+  - Prueba de humo en la nube, en `dev` y en `prod`: `/health` con v1, predicción de 42.757,45 USD, línea en `predicciones_<rama>.txt` (append blob) e interfaz respondiendo.
+- **Siguiente paso:** C2 (`ci-cd.yml`).
 
 ### 2026-12-01 · Alexander · C1a. Almacenamiento en Azure
 
