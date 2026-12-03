@@ -94,7 +94,7 @@ Plantilla para cada entrada (copiar arriba de la última):
 - **Verificación:**
   - Pull request: la etapa test pasa (65 pruebas de la API con las dos obligatorias del modelo, 23 de la interfaz y 8 de integración omitidas).
   - Push a `dev` (4b1ddf1): test, build/promote y smoke en verde. `ca-seguro-api-dev` quedó con `ghcr.io/troyano/seguro-costo-api:v1-4b1ddf1`, construida por el pipeline. `prod` no cambió.
-  - Este registro solo toca documentación: no dispara el pipeline.
+  - El PR #10 (este registro) arrastró por error dos archivos vacíos en `entrenamiento/` y por eso disparó el pipeline, que volvió a desplegar v1 en `dev` sin problemas. Se quitaron en el PR #11. La prueba de `paths-ignore` queda para el siguiente cambio solo de documentación.
 - **Siguiente paso:** C3 (ensayo completo).
 
 ### 2026-12-01 · Eduar · C1b y C1c. Modelos en Azure y Container Apps
