@@ -17,12 +17,12 @@ Bitácora del equipo: Eduar Troyano Velásquez y Alexander Amador. Sigue el plan
 
 | Campo | Valor |
 |---|---|
-| Fase en curso | A1. Entrenamiento |
-| Último avance | A0 terminada: repo local con `dev` y `prod`, estructura base y bucket local (RustFS) funcionando con `make bucket-up` |
-| Siguiente paso | A1: llevar los scripts de verificación ONNX a `entrenamiento/`, publicar v1, v2, v3-mala y `prueba.csv` en el bucket local |
+| Fase en curso | C3. PR final `dev → prod` (lo hace el equipo) |
+| Último avance | C4: README con endpoints, pipeline y tabla de requisitos; arquitectura en la nube con los recursos de Azure. `dev` tiene v2 y `prod` sigue con v1 |
+| Siguiente paso | PR `dev → prod` hecho por el equipo (al fusionarlo, `prod` pasa a v2 sola) y C5 (video) |
 | Bloqueos | Ninguno |
-| Repo remoto | Aún no existe (se crea en B1, o antes si Alexander necesita empezar A2a) |
-| Endpoints | Local: por definir en A4 (prod 8000/8501, dev 8001/8502) · Nube: por definir en C1 |
+| Repo remoto | https://github.com/troyano/seguro-costo-mlops-proy_final (`prod` principal y protegida: solo por PR) |
+| Endpoints | Local: UI http://localhost:8501 y API http://localhost:8000/docs · Nube: ver [infraestructura-azure.md](infraestructura-azure.md#endpoints) (`dev` y `prod`, interfaz y API) |
 
 ## Fases
 
@@ -31,16 +31,17 @@ Tres bloques: **A. Local**, **B. GitHub** y **C. Nube**.
 | Fase | Responsable | Estado | Cierre (PR o commit) |
 |---|---|---|---|
 | A0. Repo local y estructura base | Eduar | 🟢 Terminada | Primer commit en `dev` |
-| A1. Entrenamiento | Eduar | 🟡 En curso | |
-| A2a. API | Alexander | ⚪ Pendiente | |
-| A2b. Interfaz | Eduar | ⚪ Pendiente | |
-| A3. Pruebas | Alexander | ⚪ Pendiente | |
-| A4. Pipeline local | Alexander | ⚪ Pendiente | |
-| B1. GitHub | Eduar | ⚪ Pendiente | |
-| C1. Decisión de nube e infraestructura | Eduar · Alexander | ⚪ Pendiente | |
-| C2. Pipeline completo en la nube | Alexander | ⚪ Pendiente | |
-| C3. Ensayo completo | Ambos | ⚪ Pendiente | |
-| C4. Documentación | Alexander (README) · Eduar (`docs/`) | ⚪ Pendiente | |
+| A1. Entrenamiento | Eduar | 🟢 Terminada | PR #1 |
+| Documentación de arquitectura (local y nube) | Eduar | 🟢 Terminada | PR #2 |
+| A2a. API | Alexander | 🟢 Terminada | PR #4 |
+| A2b. Interfaz | Eduar | 🟢 Terminada | PR #3 |
+| A3. Pruebas | Alexander | 🟢 Terminada | PR #4 (junto con la API) |
+| A4. Pipeline local | Alexander | 🟢 Terminada | PR `feat/a4-pipeline-local` |
+| B1. GitHub | Eduar | 🟢 Remoto, ramas y protección; el workflow se hizo en C2 | |
+| C1. Decisión de nube e infraestructura | Eduar · Alexander | 🟢 Azure: almacenamiento (C1a), modelos publicados (C1b) y Container Apps `dev` y `prod` (C1c) | PR #7 y `docs/infraestructura-azure` |
+| C2. Pipeline completo en la nube | Alexander | 🟢 Terminada | PR #9 |
+| C3. Ensayo completo | Ambos | 🟡 `dev` verificado; falta el PR `dev → prod` del equipo | PR #12 (cerrado) y #13 |
+| C4. Documentación | Alexander (README) · Eduar (`docs/`) | 🟢 Terminada | PR #15 (`docs/`) y PR del README |
 | C5. Video | Ambos | ⚪ Pendiente | |
 
 Estados: ⚪ Pendiente · 🟡 En curso · 🟢 Terminada · 🔴 Bloqueada
@@ -52,8 +53,20 @@ Estados: ⚪ Pendiente · 🟡 En curso · 🟢 Terminada · 🔴 Bloqueada
 | 2026-12-01 | Modelo: regresión del costo del seguro médico, reentrenada desde el dataset de Kaggle con el enfoque de RiskGuard, exportada a ONNX | Eduar |
 | 2026-12-01 | Versiones v1 (prod), v2 (nueva) y v3-mala (bloqueada). Umbral MAE ≤ 2.600 y R² ≥ 0,88 | Eduar |
 | 2026-12-01 | Fases repartidas entre los dos, con commits de cada uno y este registro en el repo | Eduar |
-| 2026-12-01 | Local primero: bucket compatible con S3 en Docker, dos ambientes con Docker Compose y el pipeline como scripts con `make`. Después GitHub y, al final, la nube | Eduar |
+| 2026-12-01 | Local primero: bucket compatible con S3 en Docker, Docker Compose y el pipeline como scripts con `make`. Después GitHub y, al final, la nube | Eduar |
 | 2026-12-01 | Bucket local: **RustFS 1.0.7** (Apache 2.0) en lugar de MinIO, cuyas imágenes ya no se publican en Docker Hub ni en Quay. Se probaron RustFS, SeaweedFS y VersityGW: los tres soportan escritura condicional `If-Match` (412 si el objeto cambió), que necesita el registro de predicciones. Se eligió RustFS por su consola web | Eduar |
+| 2026-12-01 | Flujo con remoto: cada fase en una rama de feature con PR a `dev`. Los PR de Eduar los aprueba Alexander y viceversa. `prod` solo recibe el PR final, cuando todo funcione en local | Eduar y Alexander |
+| 2026-12-01 | En local, un solo ambiente (`dev`) con 2 contenedores: `api` y `ui` | Eduar |
+| 2026-12-01 | El dataset queda fuera del repo (`../insurance.csv`), porque de él salen los datos de prueba, que no pueden estar en el repositorio. Su fuente se documenta en `entrenamiento/README.md` | Eduar |
+| 2026-12-01 | Publicación en el bucket con Python y `boto3` (`publicar.py`) en lugar de `publicar.sh`, porque el equipo no tiene AWS CLI instalado y es el mismo SDK que usa la API | Eduar |
+| 2026-12-01 | Aprobación cruzada desde el equipo de Eduar con las dos cuentas en `gh`. El token de grano fino de Alexander no podía aprobar en un repo ajeno y se reemplazó por uno clásico (`repo`, `workflow`, `read:org`). Los PR #1 y #2 se fusionaron sin revisión registrada; desde el #3 cada PR tiene autor y aprobador distintos | Eduar y Alexander |
+| 2026-12-01 | API: si la predicción no se puede registrar en el TXT, responde 503 y no devuelve el costo (el enunciado exige una línea por llamada). Hasta 5 reintentos ante 412/409 | Alexander |
+| 2026-12-01 | Interfaz con el tema, la paleta y la cabecera de la interfaz de la Unidad 2. Costo en formato español (`USD 12.345,60`) | Eduar |
+| 2026-12-01 | Descarga de artefactos en el pipeline con Python y `boto3` (`scripts/descargar_artefactos.py`), el mismo SDK de la API | Alexander |
+| 2026-12-01 | **Nube: Azure** (suscripción Azure for Students de Alexander, región Brazil South): Blob Storage `stsegurocosto1218` (contenedor `seguro-costo`) y Container Apps. Imágenes en **GHCR** para cuidar los créditos. GitHub Actions entra por OIDC (app `github-seguro-costo`, credenciales federadas para push a `dev` y `prod`) | Eduar y Alexander |
+| 2026-12-01 | `config/modelo.env` pasa de `MODELO_URI=s3://…` a `MODELO_CLAVE=modelos/…`: la referencia al modelo ya no depende del proveedor y el mismo archivo sirve en local (S3) y en Azure | Alexander |
+| 2026-12-01 | Predicciones en Azure con **append blob**: agregar una línea es atómico y no necesita la escritura condicional de S3 | Alexander |
+| 2026-12-01 | Container Apps: un par `api` + `ui` por rama (Azure publica un solo puerto por app), con escala a cero, 0,25 vCPU y 0,5 GiB. Acceso al blob con la identidad administrada `id-seguro-costo-apps` (sin claves). Las dos ramas tienen endpoint, como exige el enunciado | Eduar y Alexander |
 | 2026-12-01 | Puertos del bucket local: 9100 (API S3) y 9101 (consola), para no chocar con otros servicios en 9000/9001 | Eduar |
 
 ---
@@ -70,6 +83,106 @@ Plantilla para cada entrada (copiar arriba de la última):
 - **Siguiente paso:** …
 - **Bloqueos o dudas:** …
 ```
+
+### 2026-12-02 · Alexander y Eduar · C4. Documentación final
+
+- **Hecho:**
+  - Eduar (PR #15): `docs/arquitectura.md` con el diagrama de la nube en Azure (Container Apps por rama, Blob Storage, GHCR, OIDC e identidad administrada), los servicios usados marcados en la tabla por proveedor y el resultado de cada criterio de D3.
+  - Alexander: `README.md` sin la nota de "en construcción", con los endpoints de `dev` y `prod`, el flujo del pipeline, cómo desplegar un modelo nuevo y la tabla de requisitos del enunciado con dónde se cumple cada uno.
+- **Verificación:** los diagramas Mermaid se generan sin errores con `mermaid-cli`. Los PR solo cambian archivos `.md` y no dispararon el pipeline.
+- **Siguiente paso:** PR `dev → prod` (equipo) y video (C5).
+
+### 2026-12-02 · Alexander · C3. Ensayo completo en `dev`
+
+- **Hecho:**
+  - PR #12 (Alexander): `config/modelo.env` con v3-mala. La etapa `test` falló en las dos pruebas obligatorias: MAE 9.546,18 > 2.600 y el modelo no distingue fumador de no fumador. `build/promote` y `smoke` no corrieron. Se cerró sin fusionar.
+  - PR #13 (Eduar): `config/modelo.env` con v2, sin cambios de código. `test` pasó en el PR. Al fusionar, el push a `dev` construyó la imagen con v2 y actualizó `ca-seguro-api-dev`.
+- **Verificación:**
+  - Mientras el PR #12 estaba abierto, `dev` siguió respondiendo con v1.
+  - Despliegue de v2 (3772d9a): prueba de humo en verde, con predicción de 40.418,67 USD con v2 (v1 daba 42.757,45 para la misma entrada), línea en `predicciones_dev.txt` e interfaz respondiendo. `/health` de `dev` reporta v2 con las entradas nuevas (`age2`, `bmi_smoker`). `prod` sigue con v1.
+  - Este PR solo cambia `docs/AVANCES.md`: verifica que `paths-ignore` no dispara el pipeline.
+- **Siguiente paso:** PR `dev → prod` hecho por el equipo; al fusionarlo, el pipeline despliega v2 en `prod`.
+
+### 2026-12-02 · Alexander · C2. Pipeline de CI/CD en GitHub Actions
+
+- **Hecho:**
+  - `.github/workflows/ci-cd.yml`: push a `dev`/`prod` → test, build/promote y smoke; pull request → solo test; `workflow_dispatch`; `paths-ignore` para cambios solo de documentación.
+  - Login en Azure por OIDC, imágenes en GHCR con `GITHUB_TOKEN` y `az containerapp update` de las apps de la rama.
+  - Las credenciales federadas se cambiaron al formato inmutable de *subject* que usa el repo (`repo:troyano@6925256/…@1480119810:…`). Con el formato por nombre, Azure rechazaba el login (`AADSTS700213`).
+- **Commits / PR:** PR #9 (`feat/c2-ci-cd`).
+- **Verificación:**
+  - Pull request: la etapa test pasa (65 pruebas de la API con las dos obligatorias del modelo, 23 de la interfaz y 8 de integración omitidas).
+  - Push a `dev` (4b1ddf1): test, build/promote y smoke en verde. `ca-seguro-api-dev` quedó con `ghcr.io/troyano/seguro-costo-api:v1-4b1ddf1`, construida por el pipeline. `prod` no cambió.
+  - El PR #10 (este registro) arrastró por error dos archivos vacíos en `entrenamiento/` y por eso disparó el pipeline, que volvió a desplegar v1 en `dev` sin problemas. Se quitaron en el PR #11. La prueba de `paths-ignore` queda para el siguiente cambio solo de documentación.
+- **Siguiente paso:** C3 (ensayo completo).
+
+### 2026-12-01 · Eduar · C1b y C1c. Modelos en Azure y Container Apps
+
+- **Hecho:**
+  - C1b: v1, v2, v3-mala y `prueba.csv` publicados en `stsegurocosto1218` con `publicar.py` (`ALMACENAMIENTO=azure`).
+  - C1c: entorno `cae-seguro-costo` y las apps `ca-seguro-api-dev`, `ca-seguro-ui-dev`, `ca-seguro-api-prod` y `ca-seguro-ui-prod` (Brazil South), con las imágenes iniciales en GHCR (API con v1).
+  - Alexander creó la credencial federada `github-pr`, la identidad `id-seguro-costo-apps` con su rol y el presupuesto (20 USD/mes, alertas al 50 % y 80 %).
+  - Documentación en `docs/infraestructura-azure.md`.
+- **Verificación:**
+  - `make test` contra Azure real: 68 pruebas de la API y 23 de la interfaz. El modelo bajado de Azure tiene el mismo SHA-256 que el local.
+  - Prueba de humo en la nube, en `dev` y en `prod`: `/health` con v1, predicción de 42.757,45 USD, línea en `predicciones_<rama>.txt` (append blob) e interfaz respondiendo.
+- **Siguiente paso:** C2 (`ci-cd.yml`).
+
+### 2026-12-01 · Alexander · C1a. Almacenamiento en Azure
+
+- **Hecho:** `AlmacenamientoAzure` (append blob para el TXT; autenticación con cadena de conexión o `DefaultAzureCredential`) y fábrica `crear_almacenamiento` con `ALMACENAMIENTO=s3|azure`. `descargar_artefactos.py` usa el módulo de la API (único punto de acceso al bucket también en el pipeline). `publicar.py` publica en S3 o en Azure. `MODELO_CLAVE` independiente del proveedor.
+- **Commits / PR:** rama `feat/c1a-almacenamiento-azure`, PR a `dev`.
+- **Verificación:**
+  - ruff y mypy estricto. 63 pruebas sin variables. Integración con RustFS y Azurite, incluidas 20 escrituras concurrentes que dejan 20 líneas.
+  - `make test` contra RustFS: sin regresiones. Con `ALMACENAMIENTO=azure` contra Azurite: 73 de 73.
+  - **Contra Azure real** (`stsegurocosto1218`, con la sesión `az` de Eduar): crear el append blob, agregar 3 líneas, leer y descargar. Blob de prueba borrado.
+  - Imagen de la API: 371 MB (+29 MB por `azure-identity`), sin scikit-learn.
+- **Siguiente paso:** C1b y C1c.
+
+### 2026-12-01 · Eduar · B1. GitHub (preparación)
+
+- **Hecho:**
+  - Remoto creado: `prod` es la rama principal y está protegida (solo por PR, también para administradores). Alexander es colaborador.
+  - Aprobación cruzada funcionando: #3 aprobado por Alexander; #4 y #5 aprobados por Eduar.
+  - Guía de despliegue local para el equipo (documento interno, fuera del repo): requisitos (WSL 2 en Windows), dataset con checksum, `make bucket-up` / `entrenar` / `pipeline`, rutas para probar y problemas comunes.
+- **Verificación:** servicios locales arriba (`bucket`, `api` y `ui` sanos). `/health` reporta v1, lo que está en `config/modelo.env`.
+- **Siguiente paso:** definir la opción de la etapa `test` en GitHub Actions (ver "Bloqueos" en el estado actual) y escribir `ci-cd.yml`.
+- **Bloqueos o dudas:** la decisión anterior.
+
+### 2026-12-01 · Alexander · A4. Pipeline local
+
+- **Hecho:** etapas del pipeline como scripts en `scripts/`: `descargar_artefactos.py`, `etapa_test.sh`, `etapa_build.sh`, `etapa_promote.sh` y `prueba_humo.py`. Servicios `api` y `ui` en `docker-compose.yml`. Objetivos `make test`, `build`, `promote`, `smoke`, `pipeline` y `app-down`. Documentación en `scripts/README.md` y en el README.
+- **Commits / PR:** rama `feat/a4-pipeline-local`, PR a `dev`.
+- **Verificación:**
+  - `make pipeline` con v1: `test` con 59 pruebas de la API (incluidas las obligatorias con el modelo y los datos descargados del bucket) y 23 de la interfaz. `build`: `seguro-api` de 342 MB y `seguro-ui` de 580 MB. `promote`: los dos contenedores sanos. `smoke`: versión v1, predicción de 42.757,45 USD, línea en el TXT e interfaz respondiendo.
+  - Cambio a v2 en `config/modelo.env`: el pipeline completo despliega v2 (40.418,67 USD para el mismo asegurado).
+  - Cambio a v3-mala: el pipeline se detiene en `test` (MAE 9.546 > 2.600 y fumador sin efecto). No se construye ni se despliega nada y el ambiente sigue en v2.
+  - `config/modelo.env` restaurado a v1 y v1 redesplegado. El TXT muestra la secuencia v1 → v2 → v1.
+- **Siguiente paso:** B1 (`ci-cd.yml`).
+- **Bloqueos o dudas:** ninguno.
+
+### 2026-12-01 · Alexander · A2a. API y A3. Pruebas
+
+- **Hecho:** paquete `seguro_api`: `/health`, `/predecir` y `/predicciones`. Modelo con onnxruntime, al que se le pasan solo las entradas que declara. Características iguales a las del entrenamiento. `almacenamiento.py` como único punto de acceso al bucket (S3 y memoria) con escritura condicional. Dockerfile sin scikit-learn.
+- **Commits / PR:** PR #4 (aprobado por Eduar).
+- **Verificación:** ruff, mypy estricto y 59 pruebas. Pruebas obligatorias: v1 y v2 pasan, v3-mala falla. 20 escrituras concurrentes dejan 20 líneas.
+
+### 2026-12-01 · Eduar · A2b. Interfaz y documentación de arquitectura
+
+- **Hecho:** interfaz Streamlit de una página con el tema de la Unidad 2 (PR #3, aprobado por Alexander). `docs/arquitectura.md` con las soluciones local y en la nube, la correspondencia AWS / Google Cloud / Azure y los criterios de la decisión D3 (PR #2).
+- **Verificación:** 23 pruebas de la interfaz. Los 3 diagramas Mermaid se dibujan con mermaid-cli.
+
+### 2026-12-01 · Eduar · A1. Entrenamiento
+
+- **Hecho:** `entrenamiento/` con `pyproject.toml` (scikit-learn 1.7.0, skl2onnx 1.20.0, onnxruntime 1.32.0, boto3), `caracteristicas.py`, `preparar_datos.py`, `entrenar.py` y `publicar.py`. Objetivo `make entrenar` (variable `DATASET`, por defecto `../insurance.csv`). README con la fuente, la licencia y el checksum del dataset.
+- **Commits / PR:** rama `feat/a1-entrenamiento`, PR a `dev`.
+- **Verificación:**
+  - `make entrenar` sobre el bucket local: 1.338 filas, 1 duplicada eliminada, 1.069 de entrenamiento y 268 de prueba, sin filas comunes.
+  - v1: MAE 2.408,06 y R² 0,9050 · v2: MAE 2.275,67 y R² 0,9076 · v3-mala: MAE 9.546,18 y R² 0,1349.
+  - Diferencia máxima ONNX frente a scikit-learn: 0,0049 USD.
+  - 7 objetos publicados en `s3://seguro-costo/`. Ruff en verde.
+- **Siguiente paso:** A2a (API), A2b (interfaz) y documentación de la arquitectura, en paralelo.
+- **Bloqueos o dudas:** ninguno.
 
 ### 2026-12-01 · Eduar · A0. Repo local y estructura base
 

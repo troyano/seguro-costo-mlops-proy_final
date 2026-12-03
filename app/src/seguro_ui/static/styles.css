@@ -1,0 +1,48 @@
+/* Hoja de estilos única de la interfaz. Se carga desde seguro_ui/styles.py.
+   Solo tema oscuro, con la paleta de la interfaz de la Unidad 2. */
+@import url("https://fonts.googleapis.com/css2?family=Sora:wght@500;700&family=Figtree:wght@400;500;600&display=swap");
+
+:root {
+  --dx-blue: #5657ec;
+  --dx-lime: #e3ea55;
+  --dx-ink: #0b0b0f;
+  --dx-green: #4db87b;
+  --dx-orange: #eb6b3f;
+  --dx-violet: #8a5cf0;
+  --dx-red: #c8344d;
+  --dx-bg: #0c0c14;
+  --dx-surface: #16161f;
+  --dx-primary: #8586f7;
+  --dx-fg: #f2f2fa;
+  --dx-line: #2b2b3e;
+  --dx-muted: #a8a8c2;
+  --dx-display: "Sora", "Segoe UI", system-ui, sans-serif;
+  --dx-body: "Figtree", "Segoe UI", system-ui, sans-serif;
+}
+
+/* --- Base de Streamlit --- */
+.stApp { background: var(--dx-bg); color: var(--dx-fg); }
+.stApp, .stMarkdown, .stCaption, label, input, textarea, button { font-family: var(--dx-body); }
+h1, h2, h3, .stApp h2, .stApp h3 { font-family: var(--dx-display); letter-spacing: 0; }
+header[data-testid="stHeader"] { background: transparent; }
+.block-container { max-width: 1120px; padding-top: 1rem; padding-bottom: 2rem; }
+div[data-testid="stVerticalBlockBorderWrapper"] { border-radius: 6px; border-color: var(--dx-line); background: var(--dx-surface); }
+div[data-testid="stTextInput"] input, div[data-testid="stNumberInput"] input { min-height: 44px; }
+.stButton button, div[data-testid="stFormSubmitButton"] button { min-height: 44px; border-radius: 4px; font-weight: 600; border: 1.5px solid var(--dx-primary); }
+.stButton button[kind="primary"], div[data-testid="stFormSubmitButton"] button[kind="primary"] { background: var(--dx-primary); color: var(--dx-ink); border-color: var(--dx-primary); }
+.stButton button:focus-visible, div[data-testid="stFormSubmitButton"] button:focus-visible { outline: 3px solid var(--dx-primary); outline-offset: 2px; }
+
+/* --- Cabecera en bloques de color --- */
+.dx-hero { display: grid; grid-template-columns: 1.5fr 1fr; margin: 0 0 24px; }
+.dx-hero > div { padding: 28px 28px 32px; min-width: 0; }
+.dx-hero-a { background: var(--dx-blue); color: #fff; }
+.dx-hero-b { background: var(--dx-lime); color: var(--dx-ink); display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+.dx-hero-b strong { font-family: var(--dx-display); font-size: 15px; }
+.dx-eyebrow { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; margin-bottom: 40px; }
+.dx-hero h1 { font-size: clamp(26px, 4.2vw, 40px); font-weight: 700; margin: 0; padding: 0; line-height: 1.15; color: #fff; }
+
+@media (max-width: 860px) {
+  .dx-hero { grid-template-columns: 1fr; }
+  .dx-hero > div { padding: 22px 20px 24px; }
+  .dx-eyebrow { margin-bottom: 24px; }
+}

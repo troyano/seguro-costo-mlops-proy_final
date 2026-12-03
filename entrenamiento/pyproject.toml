@@ -1,0 +1,29 @@
+[project]
+name = "seguro-entrenamiento"
+version = "1.0.0"
+description = "Entrena, exporta a ONNX y publica en el bucket las versiones del modelo de costo del seguro"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pandas>=2.2,<3",
+    "numpy>=2.0,<2.3",
+    "scikit-learn==1.7.0",
+    "skl2onnx==1.20.0",
+    "onnx>=1.17",
+    "onnxruntime==1.32.0",
+    "boto3>=1.35",
+    "azure-storage-blob>=12.24,<13",
+    "azure-identity>=1.19,<2",
+]
+
+[dependency-groups]
+dev = ["ruff>=0.8"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
