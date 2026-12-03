@@ -130,7 +130,7 @@ El enunciado sugiere AWS (ECR + ECS), pero la arquitectura es la misma: registro
 - La comparación entre los tres proveedores está en [docs/arquitectura.md](docs/arquitectura.md#4-correspondencia-por-proveedor).
 - Los recursos concretos están en [docs/infraestructura-azure.md](docs/infraestructura-azure.md).
 
-## De la práctica de clase a este proyecto
+## Qué agrega este proyecto frente al tutorial de clase
 
 La práctica de la sesión 4 del curso siguió el tutorial [*Machine Learning, Pipelines, Deployment and MLOps*](https://www.datacamp.com/tutorial/tutorial-machine-learning-pipelines-mlops-deployment) de DataCamp. Ese tutorial usa el mismo dataset (*insurance* de Kaggle), una regresión lineal y Azure, pero todo el despliegue es manual. Este proyecto parte de esa base y automatiza el ciclo completo:
 
