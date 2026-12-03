@@ -116,7 +116,7 @@ Las etapas son scripts de [scripts/](scripts/). GitHub Actions ([.github/workflo
 | push a `dev` o `prod` (incluye fusionar un PR) | `test` → `build/promote` → `smoke`, y despliegue en el endpoint de esa rama |
 | pull request hacia `dev` o `prod` | Solo `test`: el modelo se valida antes de entrar a la rama |
 | Ejecución manual (`workflow_dispatch`) | El pipeline completo sobre `dev` o `prod` |
-| push que solo cambia documentación (`**.md`, `docs/**`) | No corre: no hay nada que desplegar |
+| pull request que solo cambia documentación (`**.md`, `docs/**`) | No corre `test`: no cambia nada que probar. Al fusionarlo, el push sí ejecuta el pipeline completo |
 
 ## Por qué Azure
 
@@ -130,7 +130,7 @@ El enunciado sugiere AWS (ECR + ECS), pero la arquitectura es la misma: registro
 - La comparación entre los tres proveedores está en [docs/arquitectura.md](docs/arquitectura.md#4-correspondencia-por-proveedor).
 - Los recursos concretos están en [docs/infraestructura-azure.md](docs/infraestructura-azure.md).
 
-## De la práctica de clase a este proyecto
+## Qué agrega este proyecto frente al tutorial de clase
 
 La práctica de la sesión 4 del curso siguió el tutorial [*Machine Learning, Pipelines, Deployment and MLOps*](https://www.datacamp.com/tutorial/tutorial-machine-learning-pipelines-mlops-deployment) de DataCamp. Ese tutorial usa el mismo dataset (*insurance* de Kaggle), una regresión lineal y Azure, pero todo el despliegue es manual. Este proyecto parte de esa base y automatiza el ciclo completo:
 
@@ -154,7 +154,7 @@ La práctica de la sesión 4 del curso siguió el tutorial [*Machine Learning, P
 | Repositorio en GitHub con CI/CD en GitHub Actions | [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml) |
 | Ramas `dev` y `prod`, cada una con su endpoint | [Endpoints](#endpoints): Container Apps `ca-seguro-*-dev` y `ca-seguro-*-prod` |
 | Etapas `test` y `build/promote` (más las que hagan falta) | Jobs `test`, `build/promote` y `smoke` |
-| El pipeline corre en cada push a `dev` o `prod` | `on.push.branches: [dev, prod]` (se omiten los cambios solo de documentación) |
+| El pipeline corre en cada push a `dev` o `prod` | `on.push.branches: [dev, prod]`, sin excepciones: cualquier push ejecuta `test` → `build/promote` → `smoke` |
 | Cada predicción agrega una línea a `predicciones_dev.txt` o `predicciones_prod.txt` en un bucket | *Append blobs* en `predicciones/` del contenedor `seguro-costo` (Azure Blob Storage). Se consultan con `GET /predicciones` |
 | El `.onnx` no está en el repositorio, solo una referencia | [config/modelo.env](config/modelo.env) y [.gitignore](.gitignore). Lo descarga [scripts/descargar_artefactos.py](scripts/descargar_artefactos.py) |
 | Datos de prueba desde un bucket, no en el repositorio | `datos-prueba/v1/prueba.csv` en el blob, descargado en `test` |

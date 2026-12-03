@@ -84,10 +84,16 @@ Plantilla para cada entrada (copiar arriba de la última):
 - **Bloqueos o dudas:** …
 ```
 
+### 2026-12-02 · Alexander · C2. El pipeline corre en cada push
+
+- **Hecho:** se quitó `paths-ignore` del evento `push` en `ci-cd.yml`. Ahora todo push a `dev` o `prod` ejecuta `test` → `build/promote` → `smoke`, también si solo cambia documentación, como pide el enunciado. En los pull request se mantiene: un PR que solo cambia documentación no corre `test`. README e infraestructura actualizados. También se borraron del remoto las ramas de feature ya fusionadas o cerradas; su historia queda en los PR.
+- **Motivo:** una revisión externa señaló que el enunciado pide ejecutar el pipeline "cada vez que se hace push" y que la excepción podía leerse como un incumplimiento.
+- **Verificación:** actionlint sin errores, `test` en el PR y pipeline completo al fusionar en `dev`.
+
 ### 2026-12-02 · Alexander y Eduar · C4. Evidencia, comparación con la práctica de clase y monitoreo
 
 - **Hecho:** revisión del tutorial de DataCamp (práctica de la sesión 4, con el mismo dataset y Azure), de la guía de README de freeCodeCamp y de las diapositivas del curso. A partir de esa revisión:
-  - Alexander: en el `README.md`, insignias del workflow para `dev` y `prod`, la sección *De la práctica de clase a este proyecto* (comparación con el tutorial) y la sección *Evidencia* con capturas.
+  - Alexander: en el `README.md`, insignias del workflow para `dev` y `prod`, la sección *Qué agrega este proyecto frente al tutorial de clase* (comparación con el tutorial) y la sección *Evidencia* con capturas.
   - Eduar: `docs/img/` con 6 capturas (interfaz de `dev` y `prod`, pipeline en verde, PR de v3-mala bloqueado y el blob en Azure) y los 5 diagramas Mermaid exportados como PNG. También `docs/monitoreo.md`: qué permite el TXT, deriva de covariables y de predicción (KS, Chi², PSI), límites (sin costo real no hay desempeño en producción) y acciones ante alertas. Es un diseño, no está implementado.
 - **Verificación:** las capturas públicas se tomaron con Playwright y las del portal de Azure con el navegador, recortando el encabezado con la cuenta. Los enlaces e imágenes del README existen y las insignias responden.
 

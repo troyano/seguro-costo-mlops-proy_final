@@ -164,7 +164,7 @@ El repositorio usa los *subjects* inmutables de GitHub (`use_immutable_subject: 
 | push a `dev` o `prod` | `test` → `build/promote` → `smoke`, con despliegue en `ca-seguro-api-<rama>` y `ca-seguro-ui-<rama>` |
 | pull request hacia `dev` o `prod` | Solo `test` (compuerta de calidad del modelo) |
 | `workflow_dispatch` | Pipeline completo sobre la rama elegida (`dev` o `prod`) |
-| Cambios solo en `**.md`, `docs/**` o `LICENSE` | No corre (`paths-ignore`) |
+| Pull request que solo cambia `**.md`, `docs/**` o `LICENSE` | No corre `test` (`paths-ignore`, solo en `pull_request`). El push a la rama sí ejecuta el pipeline completo |
 
 - **test:** login OIDC, descarga del ONNX de `config/modelo.env` y de `prueba.csv` desde el blob, Ruff, mypy y pytest. Las dos pruebas obligatorias del modelo fallan si falta el modelo o si no cumple `config/umbrales.yaml`.
 - **build/promote:** `scripts/etapa_build.sh`, publicación en GHCR (`seguro-costo-api:<versión>-<commit>`, `seguro-costo-ui:<commit>` y la etiqueta de la rama), `az containerapp update` de las dos apps de la rama y espera hasta que `/health` reporte la versión nueva.
