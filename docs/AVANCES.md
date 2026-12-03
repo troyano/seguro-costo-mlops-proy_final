@@ -17,9 +17,9 @@ Bitácora del equipo: Eduar Troyano Velásquez y Alexander Amador. Sigue el plan
 
 | Campo | Valor |
 |---|---|
-| Fase en curso | C3. Ensayo completo en la nube |
-| Último avance | C2 terminada: GitHub Actions corre test → build/promote → smoke y despliega solo en las Container Apps de la rama (primer despliegue automático en `dev` con v1) |
-| Siguiente paso | C3: v3-mala bloqueada por la compuerta, v2 desplegada en `dev` y PR final `dev → prod` (lo hace el equipo) |
+| Fase en curso | C3. PR final `dev → prod` (lo hace el equipo) |
+| Último avance | Ensayo C3 en `dev`: la compuerta bloqueó v3-mala (PR #12, cerrado) y v2 se desplegó sola al fusionar el PR #13. `dev` tiene v2 y `prod` sigue con v1 |
+| Siguiente paso | PR `dev → prod` hecho por el equipo (al fusionarlo, `prod` pasa a v2 sola). Luego C4 (README con URLs y tabla de requisitos) y C5 (video) |
 | Bloqueos | Ninguno |
 | Repo remoto | https://github.com/troyano/seguro-costo-mlops-proy_final (`prod` principal y protegida: solo por PR) |
 | Endpoints | Local: UI http://localhost:8501 y API http://localhost:8000/docs · Nube: ver [infraestructura-azure.md](infraestructura-azure.md#endpoints) (`dev` y `prod`, interfaz y API) |
@@ -40,7 +40,7 @@ Tres bloques: **A. Local**, **B. GitHub** y **C. Nube**.
 | B1. GitHub | Eduar | 🟢 Remoto, ramas y protección; el workflow se hizo en C2 | |
 | C1. Decisión de nube e infraestructura | Eduar · Alexander | 🟢 Azure: almacenamiento (C1a), modelos publicados (C1b) y Container Apps `dev` y `prod` (C1c) | PR #7 y `docs/infraestructura-azure` |
 | C2. Pipeline completo en la nube | Alexander | 🟢 Terminada | PR #9 |
-| C3. Ensayo completo | Ambos | ⚪ Pendiente | |
+| C3. Ensayo completo | Ambos | 🟡 `dev` verificado; falta el PR `dev → prod` del equipo | PR #12 (cerrado) y #13 |
 | C4. Documentación | Alexander (README) · Eduar (`docs/`) | ⚪ Pendiente | |
 | C5. Video | Ambos | ⚪ Pendiente | |
 
@@ -83,6 +83,17 @@ Plantilla para cada entrada (copiar arriba de la última):
 - **Siguiente paso:** …
 - **Bloqueos o dudas:** …
 ```
+
+### 2026-12-02 · Alexander · C3. Ensayo completo en `dev`
+
+- **Hecho:**
+  - PR #12 (Alexander): `config/modelo.env` con v3-mala. La etapa `test` falló en las dos pruebas obligatorias: MAE 9.546,18 > 2.600 y el modelo no distingue fumador de no fumador. `build/promote` y `smoke` no corrieron. Se cerró sin fusionar.
+  - PR #13 (Eduar): `config/modelo.env` con v2, sin cambios de código. `test` pasó en el PR. Al fusionar, el push a `dev` construyó la imagen con v2 y actualizó `ca-seguro-api-dev`.
+- **Verificación:**
+  - Mientras el PR #12 estaba abierto, `dev` siguió respondiendo con v1.
+  - Despliegue de v2 (3772d9a): prueba de humo en verde, con predicción de 40.418,67 USD con v2 (v1 daba 42.757,45 para la misma entrada), línea en `predicciones_dev.txt` e interfaz respondiendo. `/health` de `dev` reporta v2 con las entradas nuevas (`age2`, `bmi_smoker`). `prod` sigue con v1.
+  - Este PR solo cambia `docs/AVANCES.md`: verifica que `paths-ignore` no dispara el pipeline.
+- **Siguiente paso:** PR `dev → prod` hecho por el equipo; al fusionarlo, el pipeline despliega v2 en `prod`.
 
 ### 2026-12-02 · Alexander · C2. Pipeline de CI/CD en GitHub Actions
 
