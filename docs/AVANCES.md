@@ -39,9 +39,9 @@ Tres bloques: **A. Local**, **B. GitHub** y **C. Nube**.
 | A4. Pipeline local | Alexander | 🟢 Terminada | PR `feat/a4-pipeline-local` |
 | B1. GitHub | Eduar | 🟢 Remoto, ramas y protección; el workflow se hizo en C2 | |
 | C1. Decisión de nube e infraestructura | Eduar · Alexander | 🟢 Azure: almacenamiento (C1a), modelos publicados (C1b) y Container Apps `dev` y `prod` (C1c) | PR #7 y `docs/infraestructura-azure` |
-| C2. Pipeline completo en la nube | Alexander | 🟢 Terminada | PR #9 |
+| C2. Pipeline completo en la nube | Alexander | 🟢 Terminada | PR #9 y #24 (cada push) |
 | C3. Ensayo completo | Ambos | 🟢 Terminada | PR #12 (cerrado), #13 y #17 (`dev → prod`) |
-| C4. Documentación | Alexander (README) · Eduar (`docs/`) | 🟢 Terminada | PR #15 (`docs/`) y #16 (README) |
+| C4. Documentación | Alexander (README) · Eduar (`docs/`) | 🟢 Terminada | PR #15, #16, #21 y #23 |
 | C5. Video | Ambos | 🟡 Ambiente y guion listos; falta grabar | PR #19 (preparación) |
 
 Estados: ⚪ Pendiente · 🟡 En curso · 🟢 Terminada · 🔴 Bloqueada
