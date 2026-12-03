@@ -1,5 +1,8 @@
 # seguro-costo-mlops-proy_final
 
+[![ci-cd dev](https://github.com/troyano/seguro-costo-mlops-proy_final/actions/workflows/ci-cd.yml/badge.svg?branch=dev&event=push)](https://github.com/troyano/seguro-costo-mlops-proy_final/actions/workflows/ci-cd.yml?query=branch%3Adev)
+[![ci-cd prod](https://github.com/troyano/seguro-costo-mlops-proy_final/actions/workflows/ci-cd.yml/badge.svg?branch=prod&event=push)](https://github.com/troyano/seguro-costo-mlops-proy_final/actions/workflows/ci-cd.yml?query=branch%3Aprod)
+
 Sistema de **despliegue automático** de un modelo de machine learning en formato **ONNX**. Ya hay un modelo en producción; cuando llega uno nuevo a la rama `dev` o `prod`, un pipeline de CI/CD en GitHub Actions lo prueba, construye un contenedor con él y actualiza el endpoint de esa rama en la nube. Cada predicción queda registrada en un archivo de texto en un bucket, para monitoreo posterior.
 
 Proyecto final de MLOps (Maestría en Inteligencia Artificial Aplicada, Universidad Icesi, 2026-II).
@@ -11,7 +14,7 @@ Proyecto final de MLOps (Maestría en Inteligencia Artificial Aplicada, Universi
 - **El modelo y los datos de prueba no están en el repositorio.** Viven en un bucket (Azure Blob Storage). El repositorio solo guarda la referencia en [config/modelo.env](config/modelo.env): cambiar de modelo es cambiar dos líneas.
 - **Una compuerta de calidad decide.** Antes de desplegar, el pipeline prueba el modelo contra datos de prueba: si no cumple MAE ≤ 2.600 USD y R² ≥ 0,88 ([config/umbrales.yaml](config/umbrales.yaml)), se detiene y el endpoint sigue con el modelo anterior.
 - **Dos ramas, dos endpoints.** `dev` y `prod` tienen cada una su API (FastAPI) y su interfaz (Streamlit) en **Azure Container Apps**. Un push a la rama despliega solo en su endpoint.
-- **Cada predicción deja rastro.** Una línea JSON en `predicciones_dev.txt` o `predicciones_prod.txt`, en el mismo bucket.
+- **Cada predicción deja rastro.** Una línea JSON en `predicciones_dev.txt` o `predicciones_prod.txt`, en el mismo bucket. Qué se monitorearía con ese registro está en [docs/monitoreo.md](docs/monitoreo.md).
 - **Sin claves guardadas.** GitHub Actions entra a Azure por OIDC y las apps escriben en el bucket con una identidad administrada.
 - **Probado de punta a punta:** `v3-mala` quedó bloqueada en `test` (PR #12), `v2` llegó a `dev` cambiando solo `config/modelo.env` (PR #13) y luego a `prod` con un PR `dev → prod` (PR #17).
 
@@ -113,7 +116,7 @@ Las etapas son scripts de [scripts/](scripts/). GitHub Actions ([.github/workflo
 | push a `dev` o `prod` (incluye fusionar un PR) | `test` → `build/promote` → `smoke`, y despliegue en el endpoint de esa rama |
 | pull request hacia `dev` o `prod` | Solo `test`: el modelo se valida antes de entrar a la rama |
 | Ejecución manual (`workflow_dispatch`) | El pipeline completo sobre `dev` o `prod` |
-| push que solo cambia documentación (`**.md`, `docs/**`) | No corre: no hay nada que desplegar |
+| pull request que solo cambia documentación (`**.md`, `docs/**`) | No corre `test`: no cambia nada que probar. Al fusionarlo, el push sí ejecuta el pipeline completo |
 
 ## Por qué Azure
 
@@ -127,6 +130,23 @@ El enunciado sugiere AWS (ECR + ECS), pero la arquitectura es la misma: registro
 - La comparación entre los tres proveedores está en [docs/arquitectura.md](docs/arquitectura.md#4-correspondencia-por-proveedor).
 - Los recursos concretos están en [docs/infraestructura-azure.md](docs/infraestructura-azure.md).
 
+## Qué agrega este proyecto frente al tutorial de clase
+
+La práctica de la sesión 4 del curso siguió el tutorial [*Machine Learning, Pipelines, Deployment and MLOps*](https://www.datacamp.com/tutorial/tutorial-machine-learning-pipelines-mlops-deployment) de DataCamp. Ese tutorial usa el mismo dataset (*insurance* de Kaggle), una regresión lineal y Azure, pero todo el despliegue es manual. Este proyecto parte de esa base y automatiza el ciclo completo:
+
+| | Tutorial de clase (DataCamp) | Este proyecto |
+|---|---|---|
+| Modelo | Pipeline de PyCaret guardado como archivo de Python, junto al código | **ONNX** con el preprocesamiento incluido, en el bucket y **fuera del repositorio** |
+| Versiones del modelo | Una sola | `v1`, `v2` y `v3-mala`, elegidas con [config/modelo.env](config/modelo.env) |
+| Servicio | Flask con una página HTML | **FastAPI** (API con contrato y Swagger) y **Streamlit** (interfaz), en contenedores separados |
+| Pruebas | No tiene | Compuerta de calidad (MAE y R²), pruebas de la API y de la interfaz, lint y tipos |
+| Registro de imágenes | Azure Container Registry, `docker push` manual | GHCR, publicado por el pipeline |
+| Despliegue | Azure Web App creada y actualizada a mano | Azure Container Apps, actualizadas por el pipeline en cada push |
+| Ambientes | Uno | `dev` y `prod`, cada uno con su endpoint |
+| Credenciales | Usuario y clave del registro | OIDC e identidad administrada, sin claves guardadas |
+| Verificación después de desplegar | Abrir la página a mano | Etapa `smoke` automática |
+| Registro de predicciones | No tiene | TXT por rama en el bucket, para monitoreo |
+
 ## Cómo se cumple cada requisito del enunciado
 
 | Requisito | Dónde se cumple |
@@ -134,7 +154,7 @@ El enunciado sugiere AWS (ECR + ECS), pero la arquitectura es la misma: registro
 | Repositorio en GitHub con CI/CD en GitHub Actions | [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml) |
 | Ramas `dev` y `prod`, cada una con su endpoint | [Endpoints](#endpoints): Container Apps `ca-seguro-*-dev` y `ca-seguro-*-prod` |
 | Etapas `test` y `build/promote` (más las que hagan falta) | Jobs `test`, `build/promote` y `smoke` |
-| El pipeline corre en cada push a `dev` o `prod` | `on.push.branches: [dev, prod]` (se omiten los cambios solo de documentación) |
+| El pipeline corre en cada push a `dev` o `prod` | `on.push.branches: [dev, prod]`, sin excepciones: cualquier push ejecuta `test` → `build/promote` → `smoke` |
 | Cada predicción agrega una línea a `predicciones_dev.txt` o `predicciones_prod.txt` en un bucket | *Append blobs* en `predicciones/` del contenedor `seguro-costo` (Azure Blob Storage). Se consultan con `GET /predicciones` |
 | El `.onnx` no está en el repositorio, solo una referencia | [config/modelo.env](config/modelo.env) y [.gitignore](.gitignore). Lo descarga [scripts/descargar_artefactos.py](scripts/descargar_artefactos.py) |
 | Datos de prueba desde un bucket, no en el repositorio | `datos-prueba/v1/prueba.csv` en el blob, descargado en `test` |
@@ -142,6 +162,31 @@ El enunciado sugiere AWS (ECR + ECS), pero la arquitectura es la misma: registro
 | Prueba: la métrica no cambia significativamente | `test_metrica_dentro_del_umbral` (MAE ≤ 2.600 y R² ≥ 0,88) en [api/tests/test_modelo.py](api/tests/test_modelo.py) |
 | `Dockerfile` con una aplicación para predecir | [api/Dockerfile](api/Dockerfile) (FastAPI, con el ONNX dentro) y [app/Dockerfile](app/Dockerfile) (Streamlit) |
 | `build/promote` obtiene el ONNX del bucket y actualiza el endpoint | [scripts/etapa_build.sh](scripts/etapa_build.sh) y `az containerapp update` en el workflow |
+
+## Evidencia
+
+**Interfaz en la nube** (`dev` a la izquierda, `prod` a la derecha). El encabezado muestra el ambiente y la versión del modelo desplegada, y la tabla, las últimas líneas del TXT de la rama:
+
+<p>
+  <img src="docs/img/interfaz-dev.png" alt="Interfaz de dev con una predicción" width="49%">
+  <img src="docs/img/interfaz-prod.png" alt="Interfaz de prod con una predicción" width="49%">
+</p>
+
+**El pipeline en GitHub Actions.** A la izquierda, un push a `prod` con las tres etapas en verde. A la derecha, el PR que intentó desplegar `v3-mala`: `test` falla por la compuerta de calidad y `build/promote` y `smoke` no corren:
+
+<p>
+  <img src="docs/img/pipeline-prod-verde.png" alt="Pipeline de prod en verde" width="49%">
+  <img src="docs/img/pipeline-v3-mala-bloqueado.png" alt="Pipeline bloqueado por v3-mala" width="49%">
+</p>
+
+**El bucket en Azure Blob Storage.** A la izquierda, el contenedor `seguro-costo` con los modelos, los datos de prueba y las predicciones. A la derecha, `predicciones_dev.txt`, de tipo *append blob* (blob anexo):
+
+<p>
+  <img src="docs/img/azure-blob-contenedor.png" alt="Contenedor seguro-costo en Azure" width="49%">
+  <img src="docs/img/azure-blob-predicciones-dev.png" alt="predicciones_dev.txt como blob anexo" width="49%">
+</p>
+
+Los diagramas de este README y de `docs/` también están exportados como imagen en [docs/img/](docs/img/).
 
 ## El modelo
 
@@ -198,7 +243,8 @@ Detalle de cada etapa en [scripts/README.md](scripts/README.md). `make help` lis
 | [`scripts/`](scripts/) | Etapas del pipeline como scripts: los usan `make` y GitHub Actions |
 | [`entrenamiento/`](entrenamiento/) | Entrena, exporta a ONNX y publica cada versión en el bucket |
 | [`infra/`](infra/) | Notas de la infraestructura en la nube |
-| [`docs/`](docs/) | Arquitectura, infraestructura de Azure y registro de avances |
+| [`docs/`](docs/) | Arquitectura, infraestructura de Azure, monitoreo y registro de avances |
+| [`docs/img/`](docs/img/) | Capturas de la solución funcionando y diagramas exportados como imagen |
 | `docker-compose.yml` | Entorno local: bucket, `api` y `ui` |
 | `Makefile` | Atajos (`make help`) |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Flujo de ramas y convención de commits |
@@ -209,6 +255,7 @@ Detalle de cada etapa en [scripts/README.md](scripts/README.md). `make help` lis
 |---|---|
 | [docs/arquitectura.md](docs/arquitectura.md) | Arquitectura local y en la nube con diagramas, módulo de almacenamiento, correspondencia AWS / Google Cloud / Azure, criterios de elección y secuencia de una predicción |
 | [docs/infraestructura-azure.md](docs/infraestructura-azure.md) | Recursos de Azure, endpoints, permisos (RBAC), secretos, OIDC y detalle del pipeline en la nube |
+| [docs/monitoreo.md](docs/monitoreo.md) | Qué permite el registro de predicciones, cómo se detectaría la deriva y qué hacer ante una alerta |
 | [docs/AVANCES.md](docs/AVANCES.md) | Estado del proyecto, decisiones y bitácora por fase |
 | [api/README.md](api/README.md) · [app/README.md](app/README.md) | Contrato de la API, variables de entorno y cómo correr cada servicio |
 | [scripts/README.md](scripts/README.md) | Qué hace cada etapa del pipeline |
@@ -216,6 +263,7 @@ Detalle de cada etapa en [scripts/README.md](scripts/README.md). `make help` lis
 
 ## Referencias
 
+- [Machine Learning, Pipelines, Deployment and MLOps Tutorial](https://www.datacamp.com/tutorial/tutorial-machine-learning-pipelines-mlops-deployment) (DataCamp), práctica de la sesión 4 del curso.
 - [Implementing MLOps with GitHub Actions](https://dev.to/craftworkai/implementing-mlops-with-github-actions-1knm), referencia del enunciado para el pipeline.
 - [Deploying a Docker container with ECS and Fargate](https://towardsdatascience.com/deploying-a-docker-container-with-ecs-and-fargate-7b0cbc9cd608/), referencia del enunciado para el despliegue en la nube.
 - [ONNX](https://onnx.ai/) y [ONNX Runtime](https://onnxruntime.ai/).

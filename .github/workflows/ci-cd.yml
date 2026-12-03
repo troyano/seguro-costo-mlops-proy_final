@@ -1,9 +1,10 @@
 # Pipeline de CI/CD: test -> build/promote -> smoke.
 #
-# - push a dev o prod: pipeline completo y despliegue en las Container Apps de esa rama.
+# - push a dev o prod: pipeline completo y despliegue en las Container Apps de esa rama,
+#   en CADA push (también si solo cambia documentación), como pide el enunciado.
 # - pull request hacia dev o prod: solo la etapa test (la compuerta de calidad del modelo).
 # - workflow_dispatch: corre el pipeline completo a mano sobre dev o prod.
-# - Los cambios que solo tocan documentación no disparan el pipeline (paths-ignore).
+# - En los pull request, los cambios que solo tocan documentación no corren test (paths-ignore).
 #
 # Las etapas ejecutan los mismos scripts que `make` en local (scripts/). El modelo ONNX y
 # los datos de prueba se descargan del contenedor de Azure Blob; no están en el repositorio.
@@ -13,10 +14,6 @@ name: ci-cd
 on:
   push:
     branches: [dev, prod]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "LICENSE"
   pull_request:
     branches: [dev, prod]
     paths-ignore:
