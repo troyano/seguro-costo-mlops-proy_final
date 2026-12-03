@@ -18,8 +18,8 @@ Bitácora del equipo: Eduar Troyano Velásquez y Alexander Amador. Sigue el plan
 | Campo | Valor |
 |---|---|
 | Fase en curso | C5. Video |
-| Último avance | PR #17 `dev → prod` fusionado: el pipeline desplegó v2 en `prod`. Los dos ambientes están en v2 y la solución está completa en la nube |
-| Siguiente paso | C5: grabar el video (máximo 12 minutos) |
+| Último avance | Ambiente listo para el video: `dev` en v1 (PR #19) y `prod` en v2. El equipo probó la interfaz de los dos ambientes y sus predicciones quedaron en el TXT de cada rama |
+| Siguiente paso | C5: grabar el video (máximo 12 minutos). En vivo, un commit lleva v2 a `dev` |
 | Bloqueos | Ninguno |
 | Repo remoto | https://github.com/troyano/seguro-costo-mlops-proy_final (`prod` principal y protegida: solo por PR) |
 | Endpoints | Local: UI http://localhost:8501 y API http://localhost:8000/docs · Nube: ver [infraestructura-azure.md](infraestructura-azure.md#endpoints) (`dev` y `prod`, interfaz y API) |
@@ -42,7 +42,7 @@ Tres bloques: **A. Local**, **B. GitHub** y **C. Nube**.
 | C2. Pipeline completo en la nube | Alexander | 🟢 Terminada | PR #9 |
 | C3. Ensayo completo | Ambos | 🟢 Terminada | PR #12 (cerrado), #13 y #17 (`dev → prod`) |
 | C4. Documentación | Alexander (README) · Eduar (`docs/`) | 🟢 Terminada | PR #15 (`docs/`) y #16 (README) |
-| C5. Video | Ambos | ⚪ Pendiente | |
+| C5. Video | Ambos | 🟡 Ambiente y guion listos; falta grabar | PR #19 (preparación) |
 
 Estados: ⚪ Pendiente · 🟡 En curso · 🟢 Terminada · 🔴 Bloqueada
 
@@ -83,6 +83,16 @@ Plantilla para cada entrada (copiar arriba de la última):
 - **Siguiente paso:** …
 - **Bloqueos o dudas:** …
 ```
+
+### 2026-12-02 · Eduar y Alexander · C5. Preparación del video
+
+- **Hecho:**
+  - PR #19 (Alexander, aprobado por Eduar): `config/modelo.env` de `dev` vuelve a v1. En el video, un commit llevará v2 a `dev` y se verá el cambio de versión en el endpoint.
+  - Guion del video con tiempos por parte de la rúbrica (documento de trabajo del equipo, fuera del repositorio).
+- **Verificación:**
+  - El pipeline desplegó v1 en `dev` (b3ace40) y todas las etapas pasaron. `/health` reporta `dev` v1 y `prod` v2, y las dos interfaces responden.
+  - El equipo entró a la interfaz de los dos ambientes. Sus predicciones quedaron registradas: en `dev`, con v1 (20.241,38 USD para 25 años, 5 hijos, fumador, northeast), y en `prod`, con v2 (5.666,03 USD para 30 años, 1 hijo, no fumador, northeast).
+- **Siguiente paso:** grabar el video.
 
 ### 2026-12-02 · Eduar y Alexander · C3. Paso a `prod`
 
