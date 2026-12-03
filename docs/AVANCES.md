@@ -17,9 +17,9 @@ Bitácora del equipo: Eduar Troyano Velásquez y Alexander Amador. Sigue el plan
 
 | Campo | Valor |
 |---|---|
-| Fase en curso | C3. PR final `dev → prod` (lo hace el equipo) |
-| Último avance | C4: README con endpoints, pipeline y tabla de requisitos; arquitectura en la nube con los recursos de Azure. `dev` tiene v2 y `prod` sigue con v1 |
-| Siguiente paso | PR `dev → prod` hecho por el equipo (al fusionarlo, `prod` pasa a v2 sola) y C5 (video) |
+| Fase en curso | C5. Video |
+| Último avance | PR #17 `dev → prod` fusionado: el pipeline desplegó v2 en `prod`. Los dos ambientes están en v2 y la solución está completa en la nube |
+| Siguiente paso | C5: grabar el video (máximo 12 minutos) |
 | Bloqueos | Ninguno |
 | Repo remoto | https://github.com/troyano/seguro-costo-mlops-proy_final (`prod` principal y protegida: solo por PR) |
 | Endpoints | Local: UI http://localhost:8501 y API http://localhost:8000/docs · Nube: ver [infraestructura-azure.md](infraestructura-azure.md#endpoints) (`dev` y `prod`, interfaz y API) |
@@ -40,8 +40,8 @@ Tres bloques: **A. Local**, **B. GitHub** y **C. Nube**.
 | B1. GitHub | Eduar | 🟢 Remoto, ramas y protección; el workflow se hizo en C2 | |
 | C1. Decisión de nube e infraestructura | Eduar · Alexander | 🟢 Azure: almacenamiento (C1a), modelos publicados (C1b) y Container Apps `dev` y `prod` (C1c) | PR #7 y `docs/infraestructura-azure` |
 | C2. Pipeline completo en la nube | Alexander | 🟢 Terminada | PR #9 |
-| C3. Ensayo completo | Ambos | 🟡 `dev` verificado; falta el PR `dev → prod` del equipo | PR #12 (cerrado) y #13 |
-| C4. Documentación | Alexander (README) · Eduar (`docs/`) | 🟢 Terminada | PR #15 (`docs/`) y PR del README |
+| C3. Ensayo completo | Ambos | 🟢 Terminada | PR #12 (cerrado), #13 y #17 (`dev → prod`) |
+| C4. Documentación | Alexander (README) · Eduar (`docs/`) | 🟢 Terminada | PR #15 (`docs/`) y #16 (README) |
 | C5. Video | Ambos | ⚪ Pendiente | |
 
 Estados: ⚪ Pendiente · 🟡 En curso · 🟢 Terminada · 🔴 Bloqueada
@@ -83,6 +83,16 @@ Plantilla para cada entrada (copiar arriba de la última):
 - **Siguiente paso:** …
 - **Bloqueos o dudas:** …
 ```
+
+### 2026-12-02 · Eduar y Alexander · C3. Paso a `prod`
+
+- **Hecho:** PR #17 `dev → prod`, abierto por Eduar, aprobado y fusionado por Alexander.
+- **Verificación:**
+  - En el PR corrió solo `test` y pasó.
+  - El push a `prod` (8c9cd64) pasó por `test`, `build/promote` y `smoke`. `ca-seguro-api-prod` quedó con `ghcr.io/troyano/seguro-costo-api:v2-8c9cd64`, construida por el pipeline.
+  - Prueba de humo en `prod`: v2, 40.418,67 USD y la línea registrada en `predicciones_prod.txt`; la interfaz responde.
+  - Los dos ambientes reportan v2 en `/health`.
+- **Siguiente paso:** C5 (video).
 
 ### 2026-12-02 · Alexander y Eduar · C4. Documentación final
 
