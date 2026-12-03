@@ -1,0 +1,189 @@
+# Pipeline de CI/CD: test -> build/promote -> smoke.
+#
+# - push a dev o prod: pipeline completo y despliegue en las Container Apps de esa rama.
+# - pull request hacia dev o prod: solo la etapa test (la compuerta de calidad del modelo).
+# - workflow_dispatch: corre el pipeline completo a mano sobre dev o prod.
+# - Los cambios que solo tocan documentación no disparan el pipeline (paths-ignore).
+#
+# Las etapas ejecutan los mismos scripts que `make` en local (scripts/). El modelo ONNX y
+# los datos de prueba se descargan del contenedor de Azure Blob; no están en el repositorio.
+# Autenticación con Azure por OIDC (credenciales federadas de github-seguro-costo).
+name: ci-cd
+
+on:
+  push:
+    branches: [dev, prod]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE"
+  pull_request:
+    branches: [dev, prod]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # OIDC con Azure
+
+# Un despliegue a la vez por rama; uno nuevo espera a que termine el anterior.
+concurrency:
+  group: ci-cd-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  ALMACENAMIENTO: azure
+  AZURE_STORAGE_ACCOUNT_URL: https://stsegurocosto1218.blob.core.windows.net
+  AZURE_STORAGE_CONTAINER: seguro-costo
+  GRUPO_RECURSOS: rg-seguro-costo
+  REGISTRO: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' || github.ref_name == 'dev' || github.ref_name == 'prod'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          enable-cache: true
+          cache-dependency-glob: "**/uv.lock"
+
+      - name: Login en Azure (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Modelo del ambiente
+        run: cat config/modelo.env >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Etapa test (artefactos del blob, lint, tipos y pruebas del modelo)
+        run: scripts/etapa_test.sh
+
+  build-promote:
+    name: build/promote
+    needs: test
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      id-token: write
+      packages: write # publicar en GHCR con GITHUB_TOKEN
+    env:
+      AMBIENTE: ${{ github.ref_name }}
+    outputs:
+      api_url: ${{ steps.urls.outputs.api_url }}
+      ui_url: ${{ steps.urls.outputs.ui_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          enable-cache: true
+          cache-dependency-glob: "**/uv.lock"
+
+      - name: Login en Azure (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Etapa build (descarga el ONNX del blob y construye las imágenes)
+        run: scripts/etapa_build.sh
+
+      - name: Login en GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar imágenes en GHCR
+        id: imagenes
+        run: |
+          source config/modelo.env
+          commit="$(git rev-parse --short HEAD)"
+          api="${REGISTRO}/seguro-costo-api:${MODELO_VERSION}-${commit}"
+          ui="${REGISTRO}/seguro-costo-ui:${commit}"
+          docker tag "seguro-api:${AMBIENTE}" "$api"
+          docker tag "seguro-api:${AMBIENTE}" "${REGISTRO}/seguro-costo-api:${AMBIENTE}"
+          docker tag "seguro-ui:${AMBIENTE}" "$ui"
+          docker tag "seguro-ui:${AMBIENTE}" "${REGISTRO}/seguro-costo-ui:${AMBIENTE}"
+          for imagen in "$api" "${REGISTRO}/seguro-costo-api:${AMBIENTE}" "$ui" "${REGISTRO}/seguro-costo-ui:${AMBIENTE}"; do
+            docker push --quiet "$imagen"
+          done
+          {
+            echo "api=$api"
+            echo "ui=$ui"
+            echo "version=${MODELO_VERSION}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Etapa promote (actualiza las Container Apps de la rama)
+        env:
+          IMAGEN_API: ${{ steps.imagenes.outputs.api }}
+          IMAGEN_UI: ${{ steps.imagenes.outputs.ui }}
+        run: |
+          az extension add --name containerapp --upgrade --only-show-errors
+          az containerapp update -g "$GRUPO_RECURSOS" -n "ca-seguro-api-${AMBIENTE}" \
+            --image "$IMAGEN_API" --only-show-errors -o none
+          az containerapp update -g "$GRUPO_RECURSOS" -n "ca-seguro-ui-${AMBIENTE}" \
+            --image "$IMAGEN_UI" --only-show-errors -o none
+
+      - name: URLs de la rama
+        id: urls
+        run: |
+          fqdn() { az containerapp show -g "$GRUPO_RECURSOS" -n "$1" --query properties.configuration.ingress.fqdn -o tsv; }
+          echo "api_url=https://$(fqdn "ca-seguro-api-${AMBIENTE}")" >> "$GITHUB_OUTPUT"
+          echo "ui_url=https://$(fqdn "ca-seguro-ui-${AMBIENTE}")" >> "$GITHUB_OUTPUT"
+
+      - name: Esperar la revisión nueva de la API
+        env:
+          API_URL: ${{ steps.urls.outputs.api_url }}
+          VERSION: ${{ steps.imagenes.outputs.version }}
+        run: |
+          # La revisión anterior sigue respondiendo hasta que la nueva queda activa.
+          for intento in $(seq 1 30); do
+            actual="$(curl -fsS --max-time 15 "${API_URL}/health" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("version_modelo",""))' || true)"
+            echo "intento ${intento}: versión ${actual:-sin respuesta} (esperada ${VERSION})"
+            [ "$actual" = "$VERSION" ] && exit 0
+            sleep 10
+          done
+          echo "La API no reporta la versión ${VERSION}" && exit 1
+
+      - name: Resumen
+        env:
+          IMAGEN_API: ${{ steps.imagenes.outputs.api }}
+          IMAGEN_UI: ${{ steps.imagenes.outputs.ui }}
+          API_URL: ${{ steps.urls.outputs.api_url }}
+          UI_URL: ${{ steps.urls.outputs.ui_url }}
+        run: |
+          {
+            echo "### Despliegue en \`${AMBIENTE}\`"
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Imagen API | \`${IMAGEN_API}\` |"
+            echo "| Imagen UI | \`${IMAGEN_UI}\` |"
+            echo "| API | ${API_URL}/docs |"
+            echo "| Interfaz | ${UI_URL} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  smoke:
+    name: smoke
+    needs: build-promote
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Prueba de humo contra el endpoint de la rama
+        run: >-
+          python3 scripts/prueba_humo.py
+          --api "${{ needs.build-promote.outputs.api_url }}"
+          --ui "${{ needs.build-promote.outputs.ui_url }}"

@@ -1,6 +1,6 @@
 # scripts
 
-Cada etapa del pipeline es un script. `make` los ejecuta en local y GitHub Actions ejecutará **los mismos**, así el pipeline se prueba en el equipo antes de subirlo.
+Cada etapa del pipeline es un script. `make` los ejecuta en local y GitHub Actions ([.github/workflows/ci-cd.yml](../.github/workflows/ci-cd.yml)) ejecuta **los mismos**, así el pipeline se prueba en el equipo antes de subirlo.
 
 | Script | Etapa | `make` | Qué hace |
 |---|---|---|---|
