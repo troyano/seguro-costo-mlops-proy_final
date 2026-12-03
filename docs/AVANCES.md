@@ -17,9 +17,9 @@ Bitácora del equipo: Eduar Troyano Velásquez y Alexander Amador. Sigue el plan
 
 | Campo | Valor |
 |---|---|
-| Fase en curso | C2. Workflow `ci-cd.yml` con Azure |
-| Último avance | Bloque A terminado: `make pipeline` (test → build → promote → smoke) funciona de punta a punta en local. La compuerta bloquea v3-mala |
-| Siguiente paso | C2: `ci-cd.yml` (test → build/promote → smoke) con login OIDC, push a GHCR y actualización de la Container App de cada rama |
+| Fase en curso | C3. Ensayo completo en la nube |
+| Último avance | C2 terminada: GitHub Actions corre test → build/promote → smoke y despliega solo en las Container Apps de la rama (primer despliegue automático en `dev` con v1) |
+| Siguiente paso | C3: v3-mala bloqueada por la compuerta, v2 desplegada en `dev` y PR final `dev → prod` (lo hace el equipo) |
 | Bloqueos | Ninguno |
 | Repo remoto | https://github.com/troyano/seguro-costo-mlops-proy_final (`prod` principal y protegida: solo por PR) |
 | Endpoints | Local: UI http://localhost:8501 y API http://localhost:8000/docs · Nube: ver [infraestructura-azure.md](infraestructura-azure.md#endpoints) (`dev` y `prod`, interfaz y API) |
@@ -37,9 +37,9 @@ Tres bloques: **A. Local**, **B. GitHub** y **C. Nube**.
 | A2b. Interfaz | Eduar | 🟢 Terminada | PR #3 |
 | A3. Pruebas | Alexander | 🟢 Terminada | PR #4 (junto con la API) |
 | A4. Pipeline local | Alexander | 🟢 Terminada | PR `feat/a4-pipeline-local` |
-| B1. GitHub | Eduar | 🟡 Remoto, ramas y protección hechos; workflow en espera de decisión | |
+| B1. GitHub | Eduar | 🟢 Remoto, ramas y protección; el workflow se hizo en C2 | |
 | C1. Decisión de nube e infraestructura | Eduar · Alexander | 🟢 Azure: almacenamiento (C1a), modelos publicados (C1b) y Container Apps `dev` y `prod` (C1c) | PR #7 y `docs/infraestructura-azure` |
-| C2. Pipeline completo en la nube | Alexander | ⚪ Pendiente | |
+| C2. Pipeline completo en la nube | Alexander | 🟢 Terminada | PR #9 |
 | C3. Ensayo completo | Ambos | ⚪ Pendiente | |
 | C4. Documentación | Alexander (README) · Eduar (`docs/`) | ⚪ Pendiente | |
 | C5. Video | Ambos | ⚪ Pendiente | |
@@ -83,6 +83,19 @@ Plantilla para cada entrada (copiar arriba de la última):
 - **Siguiente paso:** …
 - **Bloqueos o dudas:** …
 ```
+
+### 2026-12-02 · Alexander · C2. Pipeline de CI/CD en GitHub Actions
+
+- **Hecho:**
+  - `.github/workflows/ci-cd.yml`: push a `dev`/`prod` → test, build/promote y smoke; pull request → solo test; `workflow_dispatch`; `paths-ignore` para cambios solo de documentación.
+  - Login en Azure por OIDC, imágenes en GHCR con `GITHUB_TOKEN` y `az containerapp update` de las apps de la rama.
+  - Las credenciales federadas se cambiaron al formato inmutable de *subject* que usa el repo (`repo:troyano@6925256/…@1480119810:…`). Con el formato por nombre, Azure rechazaba el login (`AADSTS700213`).
+- **Commits / PR:** PR #9 (`feat/c2-ci-cd`).
+- **Verificación:**
+  - Pull request: la etapa test pasa (65 pruebas de la API con las dos obligatorias del modelo, 23 de la interfaz y 8 de integración omitidas).
+  - Push a `dev` (4b1ddf1): test, build/promote y smoke en verde. `ca-seguro-api-dev` quedó con `ghcr.io/troyano/seguro-costo-api:v1-4b1ddf1`, construida por el pipeline. `prod` no cambió.
+  - Este registro solo toca documentación: no dispara el pipeline.
+- **Siguiente paso:** C3 (ensayo completo).
 
 ### 2026-12-01 · Eduar · C1b y C1c. Modelos en Azure y Container Apps
 
