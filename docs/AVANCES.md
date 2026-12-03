@@ -18,8 +18,8 @@ Bitácora del equipo: Eduar Troyano Velásquez y Alexander Amador. Sigue el plan
 | Campo | Valor |
 |---|---|
 | Fase en curso | C3. PR final `dev → prod` (lo hace el equipo) |
-| Último avance | Ensayo C3 en `dev`: la compuerta bloqueó v3-mala (PR #12, cerrado) y v2 se desplegó sola al fusionar el PR #13. `dev` tiene v2 y `prod` sigue con v1 |
-| Siguiente paso | PR `dev → prod` hecho por el equipo (al fusionarlo, `prod` pasa a v2 sola). Luego C4 (README con URLs y tabla de requisitos) y C5 (video) |
+| Último avance | C4: README con endpoints, pipeline y tabla de requisitos; arquitectura en la nube con los recursos de Azure. `dev` tiene v2 y `prod` sigue con v1 |
+| Siguiente paso | PR `dev → prod` hecho por el equipo (al fusionarlo, `prod` pasa a v2 sola) y C5 (video) |
 | Bloqueos | Ninguno |
 | Repo remoto | https://github.com/troyano/seguro-costo-mlops-proy_final (`prod` principal y protegida: solo por PR) |
 | Endpoints | Local: UI http://localhost:8501 y API http://localhost:8000/docs · Nube: ver [infraestructura-azure.md](infraestructura-azure.md#endpoints) (`dev` y `prod`, interfaz y API) |
@@ -41,7 +41,7 @@ Tres bloques: **A. Local**, **B. GitHub** y **C. Nube**.
 | C1. Decisión de nube e infraestructura | Eduar · Alexander | 🟢 Azure: almacenamiento (C1a), modelos publicados (C1b) y Container Apps `dev` y `prod` (C1c) | PR #7 y `docs/infraestructura-azure` |
 | C2. Pipeline completo en la nube | Alexander | 🟢 Terminada | PR #9 |
 | C3. Ensayo completo | Ambos | 🟡 `dev` verificado; falta el PR `dev → prod` del equipo | PR #12 (cerrado) y #13 |
-| C4. Documentación | Alexander (README) · Eduar (`docs/`) | ⚪ Pendiente | |
+| C4. Documentación | Alexander (README) · Eduar (`docs/`) | 🟢 Terminada | PR #15 (`docs/`) y PR del README |
 | C5. Video | Ambos | ⚪ Pendiente | |
 
 Estados: ⚪ Pendiente · 🟡 En curso · 🟢 Terminada · 🔴 Bloqueada
@@ -83,6 +83,14 @@ Plantilla para cada entrada (copiar arriba de la última):
 - **Siguiente paso:** …
 - **Bloqueos o dudas:** …
 ```
+
+### 2026-12-02 · Alexander y Eduar · C4. Documentación final
+
+- **Hecho:**
+  - Eduar (PR #15): `docs/arquitectura.md` con el diagrama de la nube en Azure (Container Apps por rama, Blob Storage, GHCR, OIDC e identidad administrada), los servicios usados marcados en la tabla por proveedor y el resultado de cada criterio de D3.
+  - Alexander: `README.md` sin la nota de "en construcción", con los endpoints de `dev` y `prod`, el flujo del pipeline, cómo desplegar un modelo nuevo y la tabla de requisitos del enunciado con dónde se cumple cada uno.
+- **Verificación:** los diagramas Mermaid se generan sin errores con `mermaid-cli`. Los PR solo cambian archivos `.md` y no dispararon el pipeline.
+- **Siguiente paso:** PR `dev → prod` (equipo) y video (C5).
 
 ### 2026-12-02 · Alexander · C3. Ensayo completo en `dev`
 
