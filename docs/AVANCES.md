@@ -84,6 +84,12 @@ Plantilla para cada entrada (copiar arriba de la última):
 - **Bloqueos o dudas:** …
 ```
 
+### 2026-12-02 · Alexander · C2. El pipeline corre en cada push
+
+- **Hecho:** se quitó `paths-ignore` del evento `push` en `ci-cd.yml`. Ahora todo push a `dev` o `prod` ejecuta `test` → `build/promote` → `smoke`, también si solo cambia documentación, como pide el enunciado. En los pull request se mantiene: un PR que solo cambia documentación no corre `test`. README e infraestructura actualizados. También se borraron del remoto las ramas de feature ya fusionadas o cerradas; su historia queda en los PR.
+- **Motivo:** una revisión externa señaló que el enunciado pide ejecutar el pipeline "cada vez que se hace push" y que la excepción podía leerse como un incumplimiento.
+- **Verificación:** actionlint sin errores, `test` en el PR y pipeline completo al fusionar en `dev`.
+
 ### 2026-12-02 · Alexander y Eduar · C4. Evidencia, comparación con la práctica de clase y monitoreo
 
 - **Hecho:** revisión del tutorial de DataCamp (práctica de la sesión 4, con el mismo dataset y Azure), de la guía de README de freeCodeCamp y de las diapositivas del curso. A partir de esa revisión:
