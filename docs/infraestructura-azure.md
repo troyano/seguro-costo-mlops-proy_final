@@ -21,7 +21,7 @@ La suscripción rechaza recursos en East US (`RequestDisallowedByAzure`). **Todo
 | Cuenta de almacenamiento | `stsegurocosto1218` | Brazil South, Estándar, LRS, sin espacio de nombres jerárquico (permite *append blobs*), sin acceso anónimo |
 | Contenedor de blobs | `seguro-costo` | Privado. Mismo nombre y mismos prefijos que el bucket local: `modelos/`, `datos-prueba/` y `predicciones/` |
 | Registro de aplicación | `github-seguro-costo` | Inquilino único (Icesi), sin secretos de cliente. Es la identidad de GitHub Actions |
-| Credenciales federadas | `github-dev`, `github-prod`, `github-pr` | Emisor `https://token.actions.githubusercontent.com`. Sujetos: `repo:troyano/seguro-costo-mlops-proy_final:ref:refs/heads/dev`, `…:ref:refs/heads/prod` y `…:pull_request`. Si el workflow usara `environment:`, haría falta otra con sujeto `…:environment:<nombre>` |
+| Credenciales federadas | `github-dev`, `github-prod`, `github-pr` | Emisor `https://token.actions.githubusercontent.com`. Sujetos con el formato inmutable de GitHub (dueño y repo identificados también por su Id.): `repo:troyano@6925256/seguro-costo-mlops-proy_final@1480119810:ref:refs/heads/dev`, `…:ref:refs/heads/prod` y `…:pull_request`. Si el workflow usara `environment:`, haría falta otra con sujeto `…:environment:<nombre>` |
 | Identidad administrada (asignada por el usuario) | `id-seguro-costo-apps` | Brazil South. La usan las Container Apps para leer y escribir en el blob sin claves (variable `AZURE_CLIENT_ID` con su Id. de cliente) |
 | Entorno de Container Apps | `cae-seguro-costo` | Brazil South, plan de consumo, sin Log Analytics |
 | Container Apps | `ca-seguro-api-dev`, `ca-seguro-ui-dev`, `ca-seguro-api-prod`, `ca-seguro-ui-prod` | Un par `api` + `ui` por rama, cada uno con su URL HTTPS. Escalan a cero (mín. 0, máx. 1 réplica; 0,25 vCPU y 0,5 GiB) |
@@ -63,6 +63,23 @@ Imágenes: `ghcr.io/troyano/seguro-costo-api` y `ghcr.io/troyano/seguro-costo-ui
 | `AZURE_SUBSCRIPTION_ID` | Id. de la suscripción *Azure for Students* |
 
 El workflow necesita `permissions: id-token: write` y la acción `azure/login` con esos tres valores. Los valores están en *Settings → Secrets and variables → Actions*, no en el código.
+
+El repositorio usa los *subjects* inmutables de GitHub (`use_immutable_subject: true`): el token OIDC trae `repo:troyano@6925256/seguro-costo-mlops-proy_final@1480119810:…` y no `repo:troyano/seguro-costo-mlops-proy_final:…`. Con el formato por nombre, Azure rechaza el login (`AADSTS700213: No matching federated identity record`). Para ver el prefijo: `gh api repos/troyano/seguro-costo-mlops-proy_final/actions/oidc/customization/sub`.
+
+## Pipeline de CI/CD
+
+[`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml) ejecuta los mismos scripts que `make` en local:
+
+| Evento | Qué corre |
+|---|---|
+| push a `dev` o `prod` | `test` → `build/promote` → `smoke`, con despliegue en `ca-seguro-api-<rama>` y `ca-seguro-ui-<rama>` |
+| pull request hacia `dev` o `prod` | Solo `test` (compuerta de calidad del modelo) |
+| `workflow_dispatch` | Pipeline completo sobre la rama elegida (`dev` o `prod`) |
+| Cambios solo en `**.md`, `docs/**` o `LICENSE` | No corre (`paths-ignore`) |
+
+- **test:** login OIDC, descarga del ONNX de `config/modelo.env` y de `prueba.csv` desde el blob, Ruff, mypy y pytest. Las dos pruebas obligatorias del modelo fallan si falta el modelo o si no cumple `config/umbrales.yaml`.
+- **build/promote:** `scripts/etapa_build.sh`, publicación en GHCR (`seguro-costo-api:<versión>-<commit>`, `seguro-costo-ui:<commit>` y la etiqueta de la rama), `az containerapp update` de las dos apps de la rama y espera hasta que `/health` reporte la versión nueva.
+- **smoke:** `scripts/prueba_humo.py` contra las URLs de la rama.
 
 ## Servicios elegidos
 
