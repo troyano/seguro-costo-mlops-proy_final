@@ -18,8 +18,8 @@ Bitácora del equipo: Eduar Troyano Velásquez y Alexander Amador. Sigue el plan
 | Campo | Valor |
 |---|---|
 | Fase en curso | C5. Video |
-| Último avance | Ambiente listo para el video: `dev` en v1 (PR #19) y `prod` en v2. El equipo probó la interfaz de los dos ambientes y sus predicciones quedaron en el TXT de cada rama |
-| Siguiente paso | C5: grabar el video (máximo 12 minutos). En vivo, un commit lleva v2 a `dev` |
+| Último avance | Desarrollo cerrado. `dev` y `prod` están en **v1**: PR #19 y PR #22 (este último llevó el v1 de `dev` a `prod`). El pipeline corre en cada push (PR #24), la documentación incluye evidencia y monitoreo (PR #23) y el remoto solo tiene `dev` y `prod` |
+| Siguiente paso | PR `dev → prod` del equipo, para que la documentación llegue a la rama principal (`prod` sigue en v1). Después, C5: grabar el video (máximo 12 minutos). En vivo, un commit lleva v2 a `dev` y un PR `dev → prod` la lleva a `prod` |
 | Bloqueos | Ninguno |
 | Repo remoto | https://github.com/troyano/seguro-costo-mlops-proy_final (`prod` principal y protegida: solo por PR) |
 | Endpoints | Local: UI http://localhost:8501 y API http://localhost:8000/docs · Nube: ver [infraestructura-azure.md](infraestructura-azure.md#endpoints) (`dev` y `prod`, interfaz y API) |
@@ -83,6 +83,12 @@ Plantilla para cada entrada (copiar arriba de la última):
 - **Siguiente paso:** …
 - **Bloqueos o dudas:** …
 ```
+
+### 2026-12-02 · Eduar · Cierre del desarrollo
+
+- **Hecho:** estado corregido. El PR #22 (`dev → prod`) llevó a `prod` el `config/modelo.env` en v1 de la preparación del video, y el pipeline desplegó v1 en `prod`. Se decidió mantenerlo así: los dos ambientes parten de v1, el "modelo en producción", y en el video v2 llega primero a `dev` y luego a `prod`. Se descartó corregir `prod` con una rama directa, porque rompería el flujo feature → `dev` → `prod` y dejaría las ramas distintas.
+- **Verificación:** `/health` reporta v1 en `dev` y en `prod`. El último pipeline de `dev` (PR #24) pasó.
+- **Siguiente paso:** PR `dev → prod` del equipo para publicar la documentación en la rama principal, y después el video.
 
 ### 2026-12-02 · Alexander · C2. El pipeline corre en cada push
 
