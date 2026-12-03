@@ -84,6 +84,13 @@ Plantilla para cada entrada (copiar arriba de la última):
 - **Bloqueos o dudas:** …
 ```
 
+### 2026-12-02 · Alexander y Eduar · C4. README reestructurado y diagrama de Azure
+
+- **Hecho:**
+  - Alexander: `README.md` reorganizado con la estructura del README de la Unidad 3. Tiene la solución en una página, un diagrama general del flujo (entrenamiento, pipeline, servicio y registro de predicciones), las etapas con sus tecnologías, por qué Azure, la tabla de requisitos, el contenido del repositorio, la documentación y las referencias. Enlaza `docs/arquitectura.md` y `docs/infraestructura-azure.md`.
+  - Eduar: `docs/infraestructura-azure.md` con un diagrama equivalente al de la solución local y una tabla de local frente a Azure. Se agregan los motivos de la elección de Azure: conocimiento previo de la plataforma por materias de la maestría, créditos académicos para todo el proceso y mayor confianza conceptual entre las tres nubes con las que ha trabajado el equipo.
+- **Verificación:** los diagramas Mermaid se generan sin errores con `mermaid-cli`. Los enlaces locales del README existen y los externos responden 200.
+
 ### 2026-12-02 · Eduar y Alexander · C5. Preparación del video
 
 - **Hecho:**
