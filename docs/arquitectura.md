@@ -122,7 +122,7 @@ flowchart LR
 | `ui` | 8501 | Construida desde `app/` | Formulario con los 6 datos del asegurado; muestra el costo estimado, la versión del modelo y el ambiente |
 | `make` | no aplica | no aplica | Ejecuta los scripts de `scripts/`: `test`, `build`, `promote`, `smoke` y `pipeline`. `make entrenar` publica los modelos |
 
-## 3. Solución en la nube (genérica)
+## 3. Solución en la nube (Azure)
 
 ```mermaid
 flowchart LR
@@ -135,24 +135,28 @@ flowchart LR
         RDEV -- "PR dev a prod" --> RPROD["rama prod<br/>protegida"]
         subgraph ACT["GitHub Actions: push a dev o prod"]
             direction LR
-            JT["job test<br/>baja modelo y prueba.csv<br/>MAE ≤ 2600 y R2 ≥ 0,88"] --> JB["job build/promote<br/>baja el ONNX, construye<br/>publica y actualiza el servicio"] --> JS["job smoke<br/>/health, predecir y TXT"]
+            JT["job test<br/>baja modelo y prueba.csv<br/>MAE ≤ 2600 y R2 ≥ 0,88"] --> JB["job build/promote<br/>baja el ONNX, construye,<br/>publica en GHCR y<br/>az containerapp update"] --> JS["job smoke<br/>/health, predecir y TXT"]
         end
         RDEV -- "push" --> ACT
         RPROD -- "push" --> ACT
+        REG[("GHCR<br/>seguro-costo-api y seguro-costo-ui")]
     end
 
-    subgraph CLOUD["Proveedor de nube por decidir"]
+    subgraph CLOUD["Azure, Brazil South (rg-seguro-costo)"]
         direction TB
-        REG[("Registro de imagenes<br/>api y ui")]
-        SVCD["Servicio dev<br/>api + ui"]
-        SVCP["Servicio prod<br/>api + ui"]
-        BUCKET[("Bucket<br/>modelos, datos-prueba, predicciones")]
-        OIDC["Credenciales OIDC<br/>sin llaves guardadas"]
-        REG --> SVCD
-        REG --> SVCP
+        SVCD["Container Apps dev<br/>ca-seguro-api-dev + ca-seguro-ui-dev"]
+        SVCP["Container Apps prod<br/>ca-seguro-api-prod + ca-seguro-ui-prod"]
+        BUCKET[("Blob Storage stsegurocosto1218<br/>contenedor seguro-costo:<br/>modelos, datos-prueba, predicciones")]
+        OIDC["Entra ID: github-seguro-costo<br/>credenciales federadas OIDC"]
+        MI["Identidad administrada<br/>id-seguro-costo-apps"]
         SVCD -- "almacenamiento.py" --> BUCKET
         SVCP -- "almacenamiento.py" --> BUCKET
+        MI -. "acceso sin claves" .-> SVCD
+        MI -. "acceso sin claves" .-> SVCP
     end
+
+    REG -- "imagen" --> SVCD
+    REG -- "imagen" --> SVCP
 
     DEV --> FEAT
     JT -- "lee" --> BUCKET
@@ -173,7 +177,7 @@ flowchart LR
     classDef rama fill:#f3ecff,stroke:#6b4aa0,color:#111
     class JT,JB,JS etapa
     class SVCD,SVCP servicio
-    class REG,BUCKET,OIDC dato
+    class REG,BUCKET,OIDC,MI dato
     class DEV,USER actor
     class FEAT,RDEV,RPROD rama
 ```
@@ -185,23 +189,24 @@ flowchart LR
   1. `test`: baja el modelo (el que indica `config/modelo.env`) y `prueba.csv` del bucket, y verifica que el modelo responda con entradas definidas y cumpla MAE ≤ 2.600 y R² ≥ 0,88. Si falla, el flujo se detiene (así se bloquea `v3-mala`).
   2. `build/promote`: baja el ONNX, construye las imágenes `api` y `ui`, las publica en el registro y actualiza el servicio del ambiente.
   3. `smoke`: comprueba `/health` con la versión esperada, hace una predicción y verifica la línea nueva en el TXT.
-- **Verde:** un servicio por ambiente, cada uno con su endpoint (`dev` y `prod`). Ambos usan el mismo bucket y escriben en su propio TXT (`predicciones_dev.txt` o `predicciones_prod.txt`).
-- **Gris:** el registro de imágenes, el bucket y las credenciales. Con OIDC, GitHub Actions obtiene un token de corta duración y no hay llaves guardadas como secretos (opción preferida).
-- Los nombres concretos de cada servicio dependen del proveedor: ver la sección siguiente.
+- **Verde:** un par de Container Apps por ambiente (`api` y `ui`), cada uno con su URL HTTPS. Los dos ambientes usan el mismo contenedor de Blob Storage y escriben en su propio TXT (`predicciones_dev.txt` o `predicciones_prod.txt`, *append blobs*). Escalan a cero cuando no hay tráfico.
+- **Gris:** el registro de imágenes (GHCR, en GitHub), el bucket y las identidades. GitHub Actions entra a Azure por OIDC con un token de corta duración, y las Container Apps leen y escriben en el blob con una identidad administrada. No hay claves guardadas en ningún lado.
+- El workflow es [`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml). Los recursos, permisos, endpoints y secretos están en [infraestructura-azure.md](infraestructura-azure.md).
+- Los servicios equivalentes en AWS y Google Cloud están en la sección siguiente.
 
 ## 4. Correspondencia por proveedor
 
-Cada pieza genérica tiene un servicio equivalente en los tres proveedores candidatos. Los precios y los límites de capa gratuita se verifican en la fase C1; aquí no se fijan.
+Cada pieza tiene un servicio equivalente en los tres proveedores candidatos. La columna de Azure marca en **negrita** lo que se usa en el proyecto.
 
 | Pieza | AWS | Google Cloud | Azure |
 |---|---|---|---|
-| Bucket | Amazon S3 | Cloud Storage | Blob Storage |
-| Registro de imágenes | Amazon ECR | Artifact Registry | Azure Container Registry |
-| Ejecución del contenedor | Amazon ECS sobre una EC2, o AWS App Runner | Cloud Run | Azure Container Apps o App Service |
-| Credenciales de GitHub Actions (OIDC) | Proveedor OIDC de IAM y un rol de IAM que GitHub asume | Workload Identity Federation | Credencial federada en una aplicación de Microsoft Entra ID |
+| Bucket | Amazon S3 | Cloud Storage | **Blob Storage** |
+| Registro de imágenes | Amazon ECR | Artifact Registry | Azure Container Registry. Se usa **GHCR** (GitHub), que es gratis y no depende de la nube |
+| Ejecución del contenedor | Amazon ECS sobre una EC2, o AWS App Runner | Cloud Run | **Azure Container Apps** (plan de consumo) o App Service |
+| Credenciales de GitHub Actions (OIDC) | Proveedor OIDC de IAM y un rol de IAM que GitHub asume | Workload Identity Federation | **Credencial federada en una aplicación de Microsoft Entra ID** |
 | Compatibilidad con la API de S3 | Nativa | Interoperabilidad con S3 mediante claves HMAC | No. Blob Storage necesita su propio SDK |
 | Efecto en el módulo de almacenamiento | Ninguno: cambia `endpoint_url` y las credenciales | Ninguno si se usa la interoperabilidad (con claves HMAC, que son llaves guardadas) | Implementación propia con el SDK de Azure Blob: `AlmacenamientoAzure`, con `ALMACENAMIENTO=azure` (ya implementada) |
-| Precios y free tier | Se verifican en C1 | Se verifican en C1 | Se verifican en C1 |
+| Costo en el proyecto | No evaluado (el equipo no tenía créditos) | No evaluado | Crédito educativo *Azure for Students*. Container Apps tiene una capa gratuita mensual que cubre el uso con escala a cero. Presupuesto de 20 USD/mes con alertas |
 
 Notas:
 
@@ -210,16 +215,16 @@ Notas:
 
 ## 5. Criterios para elegir la nube
 
-La elección es la decisión **D3** del plan del equipo y se toma al final, en C1. Aquí solo se listan los criterios; no hay conclusión todavía.
+La elección fue la decisión **D3** del plan del equipo, tomada en la fase C1: **Azure**. La tabla muestra cómo quedó cada criterio.
 
-| Criterio | Qué se evalúa |
-|---|---|
-| Costo y free tier | Que haya capa gratuita o crédito suficiente para bucket, registro y dos servicios durante el proyecto, con una alarma de presupuesto desde el primer día |
-| Compatibilidad con la API de S3 y con la escritura condicional del TXT | Si el bucket acepta el código actual sin cambios y respeta `If-Match` (412 cuando el objeto cambió) |
-| Esfuerzo de despliegue desde GitHub Actions | Cuántos pasos y acciones hacen falta para publicar la imagen y actualizar el servicio de cada ambiente |
-| Autenticación sin llaves (OIDC) | Si GitHub Actions puede autenticarse con tokens de corta duración, sin secretos de larga duración |
-| Cercanía a lo visto en el curso | El docente sugirió ECR y ECS sobre una EC2; cuanto más cerca de eso, menos riesgo de tropiezos |
-| Facilidad para mostrarlo en la demo | Qué tan claro se ve el bucket, el registro y los dos endpoints en la consola, y cuánto tarda cada despliegue |
+| Criterio | Qué se evalúa | Resultado con Azure |
+|---|---|---|
+| Costo y free tier | Que haya capa gratuita o crédito suficiente para bucket, registro y dos servicios durante el proyecto, con una alarma de presupuesto desde el primer día | Crédito educativo disponible, capa gratuita de Container Apps y alertas de presupuesto al 50 % y 80 % |
+| Compatibilidad con la API de S3 y con la escritura condicional del TXT | Si el bucket acepta el código actual sin cambios y respeta `If-Match` (412 cuando el objeto cambió) | No habla S3: se agregó `AlmacenamientoAzure`. El *append blob* resuelve la concurrencia sin reintentos |
+| Esfuerzo de despliegue desde GitHub Actions | Cuántos pasos y acciones hacen falta para publicar la imagen y actualizar el servicio de cada ambiente | `docker push` a GHCR y un `az containerapp update` por app |
+| Autenticación sin llaves (OIDC) | Si GitHub Actions puede autenticarse con tokens de corta duración, sin secretos de larga duración | Sí: credenciales federadas en Entra ID e identidad administrada para las apps |
+| Cercanía a lo visto en el curso | El docente sugirió ECR y ECS sobre una EC2; cuanto más cerca de eso, menos riesgo de tropiezos | Misma idea (registro + servicio de contenedores), con servicios equivalentes de Azure |
+| Facilidad para mostrarlo en la demo | Qué tan claro se ve el bucket, el registro y los dos endpoints en la consola, y cuánto tarda cada despliegue | Todo en un grupo de recursos. Un despliegue completo tarda unos 4 a 5 minutos |
 
 ## 6. Qué cambia al pasar de local a la nube
 
@@ -228,8 +233,8 @@ El **código de la API y de la interfaz no cambia**. Lo que cambia es configurac
 | Aspecto | Local | Nube |
 |---|---|---|
 | Endpoint del bucket y credenciales | `S3_ENDPOINT_URL=http://localhost:9100` y claves locales de RustFS | En Azure: `ALMACENAMIENTO=azure`, `AZURE_STORAGE_ACCOUNT_URL` y credenciales por OIDC o identidad administrada. En otro proveedor: su endpoint y sus credenciales |
-| Registro de imágenes | Imágenes locales de Docker, sin registro | Registro del proveedor (ECR, Artifact Registry o Azure Container Registry) |
-| Paso `promote` | Levanta `api` y `ui` con Docker Compose | Actualiza el servicio del ambiente (ECS, Cloud Run, Container Apps o similar) con la imagen nueva |
+| Registro de imágenes | Imágenes locales de Docker, sin registro | GHCR (`ghcr.io/troyano/seguro-costo-api` y `seguro-costo-ui`) |
+| Paso `promote` | Levanta `api` y `ui` con Docker Compose | `az containerapp update` de `ca-seguro-api-<rama>` y `ca-seguro-ui-<rama>` con la imagen nueva |
 | Quién ejecuta los scripts | La persona, con `make` | GitHub Actions, con los mismos scripts de `scripts/` |
 | Ambientes | Uno solo (`dev`) | Un endpoint por rama: `dev` y `prod` |
 
